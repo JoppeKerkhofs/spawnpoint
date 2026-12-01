@@ -42,6 +42,10 @@ const released = (at: string | null) =>
         ? new Date(at).toLocaleDateString(undefined, { dateStyle: 'medium' })
         : '';
 
+// In a constant: `//` in an attribute breaks the type check of the template.
+const changelog =
+    'https://github.com/JoppeKerkhofs/spawnpoint-portal/blob/main/CHANGELOG.md';
+
 const megabytes = (size: number | null) =>
     size ? t(':size MB', { size: (size / 1048576).toFixed(1) }) : '';
 </script>
@@ -78,6 +82,14 @@ const megabytes = (size: number | null) =>
                             .join(' · ')
                     }}
                 </p>
+                <a
+                    :href="changelog"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="text-sm text-primary underline"
+                >
+                    {{ t('What changed in each version') }}
+                </a>
             </div>
             <LauncherReleaseActions
                 v-if="canManage"
