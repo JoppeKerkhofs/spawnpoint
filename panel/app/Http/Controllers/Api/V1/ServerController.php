@@ -40,7 +40,7 @@ class ServerController extends Controller
 
         return response()->json([
             'service_online' => $states['online'],
-            'data' => Server::query()->visibleTo($request->user())->orderBy('name')->get()->map(fn (Server $server): array => self::describe($server, $states)),
+            'data' => Server::query()->with('node')->visibleTo($request->user())->orderBy('name')->get()->map(fn (Server $server): array => self::describe($server, $states)),
         ]);
     }
 
@@ -152,6 +152,7 @@ class ServerController extends Controller
             ],
             'loader' => ($runs['loader'] ?? null) === null ? null : ['name' => $runs['loader'], 'version' => $runs['loader_version']],
             'picture' => $server->picture(),
+            'map' => $server->mapUrl(),
             // Java flags for the players' game, not the server's own (jvm_opts).
             'client_jvm_opts' => ($server->settings['client_jvm_opts'] ?? '') ?: null,
             'state' => $live['state'] ?? ($states['online'] ? 'offline' : 'unknown'),

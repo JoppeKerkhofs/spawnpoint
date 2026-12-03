@@ -235,6 +235,14 @@ of the pack are named in the `manifest.json` inside it; the launcher posts their
 `/servers/{server}/client-pack/files` and gets back where each is downloaded, so the CurseForge
 key never leaves the panel.
 
+A launcher that installs packs without a server can ask the same of any CurseForge pack:
+`/curseforge/packs` searches, `/curseforge/packs/{pack}/versions` lists a pack's versions,
+`/curseforge/packs/{pack}` says where its zip is and `/curseforge/files` where its files are.
+These need `servers:join` and no server, so every player with a linked launcher searches with
+the panel's key.
+
+A server with a web map has its address as `map` in its answer.
+
 ### Serving a launcher's releases
 
 The panel can hold the installer of your launcher and its update file. Three addresses need no

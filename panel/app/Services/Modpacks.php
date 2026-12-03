@@ -145,6 +145,34 @@ class Modpacks
     }
 
     /**
+     * The versions of a CurseForge pack a player can install, newest first.
+     *
+     * @return list<array{id: string, name: string}>
+     *
+     * @throws ConnectionException
+     * @throws RequestException
+     */
+    public static function curseforgeVersions(string $slug): array
+    {
+        $id = self::curseforgeApi()
+            ->get('https://api.curseforge.com/v1/mods/search', ['gameId' => self::CURSEFORGE_MINECRAFT, 'classId' => self::CURSEFORGE_MODPACKS, 'slug' => $slug])
+            ->throw()
+            ->json('data.0.id');
+
+        if ($id === null) {
+            return [];
+        }
+
+        $files = array_filter(
+            self::curseforgeApi()->get("https://api.curseforge.com/v1/mods/{$id}/files", ['pageSize' => 50])->throw()->json('data') ?? [],
+            fn (array $file): bool => ! ($file['isServerPack'] ?? false),
+        );
+        usort($files, fn (array $a, array $b): int => strcmp((string) ($b['fileDate'] ?? ''), (string) ($a['fileDate'] ?? '')));
+
+        return array_map(fn (array $file): array => ['id' => (string) $file['id'], 'name' => (string) ($file['displayName'] ?? $file['id'])], $files);
+    }
+
+    /**
      * Where each file of a CurseForge pack is downloaded, which only a key can ask. A file
      * whose author forbids outside downloads has no address, and a page to fetch it from by hand.
      *

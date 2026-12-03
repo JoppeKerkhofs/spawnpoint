@@ -2,6 +2,7 @@
 
 use App\Models\Node;
 use App\Models\Server;
+use App\Models\Setting;
 use App\Models\User;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -179,6 +180,54 @@ test('a curseforge server says where its pack and the files in it are downloaded
 
     config(['panel.curseforge_key' => null]);
     $this->getJson('/api/v1/servers/modded/client-pack', bearer($this->join))->assertStatus(409);
+});
+
+test('a launcher browses curseforge packs without a server, with the key kept here', function () {
+    config(['panel.curseforge_key' => 'secret-key']);
+    Http::fake([
+        'api.curseforge.com/v1/mods/search*' => Http::response(['data' => [[
+            'id' => 925200, 'slug' => 'all-the-mods-10', 'name' => 'ATM10', 'summary' => 'Many mods', 'downloadCount' => 5, 'mainFileId' => 7002,
+            'logo' => ['thumbnailUrl' => 'https://media.forgecdn.net/atm.png'], 'links' => ['websiteUrl' => 'https://www.curseforge.com/minecraft/modpacks/all-the-mods-10'],
+        ]]]),
+        'api.curseforge.com/v1/mods/925200/files?*' => Http::response(['data' => [
+            ['id' => 7001, 'displayName' => 'ATM10 4.1', 'fileDate' => '2026-01-01T00:00:00Z'],
+            ['id' => 7003, 'displayName' => 'Server files', 'fileDate' => '2026-03-01T00:00:00Z', 'isServerPack' => true],
+            ['id' => 7002, 'displayName' => 'ATM10 4.2', 'fileDate' => '2026-02-01T00:00:00Z'],
+        ]]),
+        'api.curseforge.com/v1/mods/925200/files/7001' => Http::response(['data' => ['downloadUrl' => 'https://edge.forgecdn.net/files/7/1/atm10.zip']]),
+        'api.curseforge.com/v1/mods/files' => Http::response(['data' => [['id' => 5101366, 'modId' => 238222, 'fileName' => 'jei.jar', 'downloadUrl' => 'https://edge.forgecdn.net/jei.jar']]]),
+        '*' => Http::response(status: 404),
+    ]);
+    $player = bearer(User::factory()->create()->createToken('Launcher', ['servers:read', 'servers:join'])->plainTextToken);
+
+    $packs = $this->getJson('/api/v1/curseforge/packs?q=atm', $player)->assertOk()->assertExactJson(['packs' => [
+        ['project' => 'all-the-mods-10', 'name' => 'ATM10', 'description' => 'Many mods', 'icon' => 'https://media.forgecdn.net/atm.png', 'downloads' => 5],
+    ]]);
+    $this->getJson('/api/v1/curseforge/packs/all-the-mods-10/versions', $player)->assertOk()
+        ->assertExactJson(['versions' => [['id' => '7002', 'name' => 'ATM10 4.2'], ['id' => '7001', 'name' => 'ATM10 4.1']]]);
+    $this->getJson('/api/v1/curseforge/packs/all-the-mods-10?file=7001', $player)->assertOk()->assertExactJson([
+        'project' => 925200, 'file' => 7001, 'archive' => 'https://edge.forgecdn.net/files/7/1/atm10.zip',
+        'page' => 'https://www.curseforge.com/minecraft/modpacks/all-the-mods-10',
+    ]);
+    $this->postJson('/api/v1/curseforge/files', ['files' => [5101366]], $player)->assertOk()->assertJsonPath('files.0.name', 'jei.jar');
+
+    expect($packs->getContent())->not->toContain('secret-key');
+    $this->getJson('/api/v1/curseforge/packs/all-the-mods-10?file=x', $player)->assertStatus(422);
+    $this->getJson('/api/v1/curseforge/packs/a%20b/versions', $player)->assertNotFound();
+
+    config(['panel.curseforge_key' => null]);
+    $this->getJson('/api/v1/curseforge/packs', $player)->assertStatus(409);
+    $this->getJson('/api/v1/curseforge/packs', bearer($this->admin->createToken('Read', ['servers:read'])->plainTextToken))->assertForbidden();
+});
+
+test('a server with a map says where it is', function () {
+    clientServer(['bluemap_enabled' => true, 'mc_version' => '1.21.10']);
+    Server::factory()->for(Node::first())->create(['slug' => 'plain', 'mc_version' => '1.21.10']);
+    Setting::put('bluemap_url', 'https://maps.example.com/');
+    Http::fake(['*' => Http::response([])]);
+
+    $this->getJson('/api/v1/servers/modded', bearer($this->join))->assertOk()->assertJsonPath('data.map', 'https://maps.example.com/modded/');
+    $this->getJson('/api/v1/servers/plain', bearer($this->join))->assertOk()->assertJsonPath('data.map', null);
 });
 
 test('the files chosen for players are listed with the mods and passed on, and nothing else', function () {

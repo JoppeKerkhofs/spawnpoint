@@ -137,6 +137,14 @@ class Server extends Model
     }
 
     /**
+     * Where this server's web map is, or null when it has none.
+     */
+    public function mapUrl(): ?string
+    {
+        return $this->bluemap_enabled ? rtrim($this->node->bluemap_url ?: Setting::value('bluemap_url'), '/')."/{$this->slug}/" : null;
+    }
+
+    /**
      * What to show for this server: the uploaded picture, else its modpack's, else nothing.
      */
     public function picture(): ?string

@@ -101,7 +101,7 @@ server's folder (`.modrinth-modpack-manifest.json`, `.curseforge-manifest.json`,
 `.manifest.json`, `.fabric-manifest.json`, `.forge-manifest.json`, `.neoforge-manifest.json`),
 and `Mods::runs()` reads that through the node's download address, cached for a minute. The API
 answers for a launcher (`servers:join`) come from it, as does the pack's own file list that
-`client-mods` compares the mods folder with.
+`client-mods` compares the mods folder with. `CurseForgeController` gives a launcher CurseForge's search, versions and download addresses without a server (`servers:join`, no gate on the user), and a server's answer carries `map` (`Server::mapUrl()`).
 
 **Live updates.** `App\Events\Changed` (a server's slug or null, and what: `state` or the
 first part of an activity event) is broadcast through Reverb to one private channel per user;

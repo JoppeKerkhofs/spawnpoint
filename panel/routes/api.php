@@ -3,6 +3,7 @@
 use App\Actions\Servers\PowerServer;
 use App\Http\Controllers\Api\V1\BackupController;
 use App\Http\Controllers\Api\V1\ClientController;
+use App\Http\Controllers\Api\V1\CurseForgeController;
 use App\Http\Controllers\Api\V1\FileController;
 use App\Http\Controllers\Api\V1\MeController;
 use App\Http\Controllers\Api\V1\ModController;
@@ -54,6 +55,17 @@ Route::prefix('v1')->middleware(['auth:sanctum', 'throttle:api', RequireTwoFacto
             // The name becomes part of a path on the node.
             Route::get('servers/{server}/client-mods/{file}', [ClientController::class, 'mod'])->where('file', '[^/]+\\.jar');
             Route::get('servers/{server}/client-files/{path}', [ClientController::class, 'file'])->where('path', '.+');
+        });
+    });
+
+    // For a launcher's own pack browser: CurseForge answers only to the panel's key.
+    Route::middleware('ability:servers:join')->group(function () {
+        Route::get('curseforge/packs', [CurseForgeController::class, 'index']);
+        Route::post('curseforge/files', [CurseForgeController::class, 'files']);
+        // The name becomes part of a question to CurseForge.
+        Route::where(['pack' => '[A-Za-z0-9._-]{1,100}'])->group(function () {
+            Route::get('curseforge/packs/{pack}', [CurseForgeController::class, 'show']);
+            Route::get('curseforge/packs/{pack}/versions', [CurseForgeController::class, 'versions']);
         });
     });
 
