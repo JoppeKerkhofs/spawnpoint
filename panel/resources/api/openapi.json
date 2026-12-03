@@ -118,6 +118,10 @@
                                                             "unknown"
                                                         ]
                                                     },
+                                                    "map": {
+                                                        "type": ["string", "null"],
+                                                        "description": "The address of the server's web map. Null when it has none."
+                                                    },
                                                     "client_jvm_opts": {
                                                         "type": [
                                                             "string",
@@ -296,6 +300,10 @@
                                                         "importing",
                                                         "unknown"
                                                     ]
+                                                },
+                                                "map": {
+                                                    "type": ["string", "null"],
+                                                    "description": "The address of the server's web map. Null when it has none."
                                                 },
                                                 "client_jvm_opts": {
                                                     "type": ["string", "null"],
@@ -1872,6 +1880,73 @@
                     },
                     "422": {
                         "description": "CurseForge needs an API key"
+                    }
+                },
+                "parameters": []
+            }
+        },
+        "/curseforge/packs": {
+            "get": {
+                "summary": "Search CurseForge's modpacks, for a launcher",
+                "x-ability": "servers:join",
+                "description": "Needs servers:join and no server: for a launcher's own pack browser, since CurseForge answers only to the panel's key. \"q\" is the search text; without it the most downloaded packs. Each pack has project (its short name on CurseForge), name, description, icon and downloads.",
+                "responses": {
+                    "200": {
+                        "description": "The packs"
+                    },
+                    "409": {
+                        "description": "The panel has no CurseForge key"
+                    }
+                },
+                "parameters": []
+            }
+        },
+        "/curseforge/packs/{pack}": {
+            "get": {
+                "summary": "Get where a CurseForge pack is downloaded, without a server",
+                "x-ability": "servers:join",
+                "description": "Needs servers:join. \"pack\" is the pack's short name. \"file\" picks a version by its number; without it the newest. The answer is the one of /servers/{server}/client-pack.",
+                "responses": {
+                    "200": {
+                        "description": "The pack"
+                    },
+                    "404": {
+                        "description": "No such pack"
+                    },
+                    "409": {
+                        "description": "The panel has no CurseForge key"
+                    }
+                },
+                "parameters": []
+            }
+        },
+        "/curseforge/packs/{pack}/versions": {
+            "get": {
+                "summary": "List the versions of a CurseForge pack",
+                "x-ability": "servers:join",
+                "description": "Needs servers:join. The 50 newest files of the pack a player can install, newest first, each with id and name. Server files are left out.",
+                "responses": {
+                    "200": {
+                        "description": "The versions"
+                    },
+                    "409": {
+                        "description": "The panel has no CurseForge key"
+                    }
+                },
+                "parameters": []
+            }
+        },
+        "/curseforge/files": {
+            "post": {
+                "summary": "Get where the files of any CurseForge pack are downloaded",
+                "x-ability": "servers:join",
+                "description": "Needs servers:join. As /servers/{server}/client-pack/files, without a server.",
+                "responses": {
+                    "200": {
+                        "description": "The files"
+                    },
+                    "409": {
+                        "description": "The panel has no CurseForge key"
                     }
                 },
                 "parameters": []

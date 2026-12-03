@@ -83,7 +83,7 @@ class ServerController extends Controller
             // A closure, so a reconnect can ask for a fresh token on its own.
             // Without the commands permission the token streams output but refuses commands.
             'console' => fn () => ['url' => (new NodeClient($server->node))->consoleUrl($server, write: $user->can('act', [$server, 'commands']))],
-            'bluemapUrl' => $server->bluemap_enabled ? rtrim($server->node->bluemap_url ?: Setting::value('bluemap_url'), '/')."/{$server->slug}/" : null,
+            'bluemapUrl' => $server->mapUrl(),
         ]);
     }
 
