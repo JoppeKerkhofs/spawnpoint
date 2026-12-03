@@ -119,7 +119,10 @@
                                                         ]
                                                     },
                                                     "map": {
-                                                        "type": ["string", "null"],
+                                                        "type": [
+                                                            "string",
+                                                            "null"
+                                                        ],
                                                         "description": "The address of the server's web map. Null when it has none."
                                                     },
                                                     "client_jvm_opts": {
