@@ -125,7 +125,7 @@ class NodeClient
             'mode' => $server->settings['mode'],
             'max_players' => $server->settings['max_players'],
             'modpack' => self::modpackReference($server),
-            'modpack_version' => $server->server_type === 'FTBA' ? ($server->modpack['version'] ?? null) : null,
+            'modpack_version' => in_array($server->server_type, ['FTBA', 'AUTO_CURSEFORGE'], true) ? ($server->modpack['version'] ?? null) : null,
             'cf_api_key' => $server->server_type === 'AUTO_CURSEFORGE' ? Setting::value('curseforge_key') : null,
             'bluemap' => $server->bluemap_enabled,
             'ops' => $server->settings['ops'] ?? [],

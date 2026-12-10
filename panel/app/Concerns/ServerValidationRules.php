@@ -76,8 +76,8 @@ trait ServerValidationRules
             'is_default' => ['nullable', 'boolean'],
             'pack_check' => ['nullable', 'boolean'],
             'pack_auto_update' => ['nullable', 'boolean'],
-            // A Modrinth version id or an FTB version number; empty installs the newest.
-            'modpack_version' => ['nullable', 'string', 'max:16', $this->input('server_type') === 'FTBA' ? 'regex:/^[0-9]+$/' : 'regex:/^[A-Za-z0-9]+$/'],
+            // A Modrinth version id, or the number of an FTB version or CurseForge file; empty installs the newest.
+            'modpack_version' => ['nullable', 'string', 'max:16', $this->input('server_type') === 'MODRINTH' ? 'regex:/^[A-Za-z0-9]+$/' : 'regex:/^[0-9]{1,9}$/'],
             'modpack_version_name' => ['nullable', 'string', 'max:120'],
             'modpack_name' => ['nullable', 'string', 'max:120'],
             'modpack_icon' => ['nullable', 'string', 'max:500', 'starts_with:https://'],
