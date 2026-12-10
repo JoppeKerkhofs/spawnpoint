@@ -29,8 +29,12 @@ class ModpackSearchController extends Controller
 
         try {
             return response()->json(['packs' => Modpacks::search($input['platform'], (string) ($input['q'] ?? ''))]);
-        } catch (ConnectionException|RequestException) {
-            return response()->json(['message' => __('The modpack list could not be loaded.')], 502);
+        } catch (ConnectionException|RequestException $exception) {
+            $refusedKey = $input['platform'] === 'AUTO_CURSEFORGE' && $exception instanceof RequestException && $exception->response->status() === 403;
+
+            return response()->json(['message' => $refusedKey
+                ? __('CurseForge refused the API key saved in the panel settings.')
+                : __('The modpack list could not be loaded.')], 502);
         }
     }
 

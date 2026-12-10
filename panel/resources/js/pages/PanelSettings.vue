@@ -355,7 +355,7 @@ onMounted(() => {
                             <span id="curseforge_key_hint" :class="hint">
                                 {{
                                     t(
-                                        'Needed to search CurseForge and install its packs. It is stored encrypted and never shown again.',
+                                        'Needed to search CurseForge and install its packs. Get one at console.curseforge.com, under API keys: it starts with $2a$10$, and a token from the CurseForge website does not work. It is stored encrypted and never shown again.',
                                     )
                                 }}
                             </span>

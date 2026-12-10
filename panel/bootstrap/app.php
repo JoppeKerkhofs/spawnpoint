@@ -54,9 +54,15 @@ return Application::configure(basePath: dirname(__DIR__))
             ? response()->json(['message' => 'The Rust service did not answer or refused the request.'], 502)
             : null;
         $exceptions->render(fn (ConnectionException $exception, Request $request) => $nodeFailure($exception, $request));
-        $exceptions->render(fn (RequestException $exception, Request $request) => $request->is('api/*') && in_array($exception->response->status(), [403, 404, 409, 413, 415], true)
-            ? response()->json(['message' => 'The Rust service refused: '.$exception->response->status().'.'], $exception->response->status())
-            : $nodeFailure($exception, $request));
+        // CurseForge answers a key it does not know with 403, which must not read as the node's or the token's.
+        $exceptions->render(fn (RequestException $exception, Request $request) => match (true) {
+            ! $request->is('api/*') => null,
+            $exception->response->effectiveUri()?->getHost() === 'api.curseforge.com' => $exception->response->status() === 403
+                ? response()->json(['message' => "CurseForge refused the panel's API key. An admin gets one at console.curseforge.com and saves it in the panel settings."], 403)
+                : response()->json(['message' => 'CurseForge did not answer or refused the request.'], 502),
+            in_array($exception->response->status(), [403, 404, 409, 413, 415], true) => response()->json(['message' => 'The Rust service refused: '.$exception->response->status().'.'], $exception->response->status()),
+            default => $nodeFailure($exception, $request),
+        });
 
         $exceptions->render(fn (ModrinthUnavailable $exception, Request $request) => $request->is('api/*')
             ? response()->json(['message' => 'Modrinth could not be reached.'], 502)

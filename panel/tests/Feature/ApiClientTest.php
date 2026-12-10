@@ -220,6 +220,16 @@ test('a launcher browses curseforge packs without a server, with the key kept he
     $this->getJson('/api/v1/curseforge/packs', bearer($this->admin->createToken('Read', ['servers:read'])->plainTextToken))->assertForbidden();
 });
 
+test('a key curseforge refuses is named as that, not as the node or the token', function () {
+    config(['panel.curseforge_key' => 'wrong-key']);
+    Http::fake(['api.curseforge.com/*' => Http::sequence()->pushStatus(403)->pushStatus(500)]);
+    $player = bearer(User::factory()->create()->createToken('Launcher', ['servers:read', 'servers:join'])->plainTextToken);
+
+    $refused = $this->getJson('/api/v1/curseforge/packs', $player)->assertStatus(403);
+    expect($refused->json('message'))->toContain('console.curseforge.com')->not->toContain('ability')->not->toContain('wrong-key');
+    $this->getJson('/api/v1/curseforge/packs', $player)->assertStatus(502)->assertJsonPath('message', 'CurseForge did not answer or refused the request.');
+});
+
 test('a server with a map says where it is', function () {
     clientServer(['bluemap_enabled' => true, 'mc_version' => '1.21.10']);
     Server::factory()->for(Node::first())->create(['slug' => 'plain', 'mc_version' => '1.21.10']);
