@@ -212,6 +212,9 @@ test('a launcher browses curseforge packs without a server, with the key kept he
     $this->postJson('/api/v1/curseforge/files', ['files' => [5101366]], $player)->assertOk()->assertJsonPath('files.0.name', 'jei.jar');
 
     expect($packs->getContent())->not->toContain('secret-key');
+    $this->getJson('/api/v1/curseforge/packs?sort=newest&offset=20', $player)->assertOk();
+    Http::assertSent(fn (Request $request) => (int) ($request['sortField'] ?? 0) === 11 && (int) $request['index'] === 20);
+    $this->getJson('/api/v1/curseforge/packs?sort=author', $player)->assertStatus(422);
     $this->getJson('/api/v1/curseforge/packs/all-the-mods-10?file=x', $player)->assertStatus(422);
     $this->getJson('/api/v1/curseforge/packs/a%20b/versions', $player)->assertNotFound();
 
