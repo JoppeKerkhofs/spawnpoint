@@ -41,6 +41,24 @@ test('modrinth search returns packs in the shape the picker shows', function () 
     Http::assertSent(fn (Request $request) => $request['query'] === 'cobble' && str_contains($request['facets'], 'project_type:modpack'));
 });
 
+test('a search can be sorted and continued where the last page ended', function () {
+    config(['panel.curseforge_key' => 'secret-key']);
+    Http::fake(['api.modrinth.com/*' => Http::response(['hits' => []]), 'api.curseforge.com/*' => Http::response(['data' => []])]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->getJson(route('modpacks.search', ['platform' => 'MODRINTH', 'sort' => 'newest', 'offset' => 20]))->assertOk();
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'modrinth') && $request['index'] === 'newest' && (int) $request['offset'] === 20 && (int) $request['limit'] === 20);
+
+    $this->getJson(route('modpacks.search', ['platform' => 'AUTO_CURSEFORGE', 'sort' => 'updated', 'offset' => 40]))->assertOk();
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'curseforge') && (int) $request['sortField'] === 3 && (int) $request['index'] === 40 && (int) $request['pageSize'] === 20);
+
+    // FTB's list has no pages: past the first there is nothing.
+    $this->getJson(route('modpacks.search', ['platform' => 'FTBA', 'offset' => 20]))->assertExactJson(['packs' => []]);
+
+    $this->getJson(route('modpacks.search', ['platform' => 'MODRINTH', 'sort' => 'author']))->assertStatus(422);
+    $this->getJson(route('modpacks.search', ['platform' => 'MODRINTH', 'offset' => -1]))->assertStatus(422);
+});
+
 test('curseforge search sends the key and never returns it', function () {
     config(['panel.curseforge_key' => 'secret-key']);
     Http::fake(['api.curseforge.com/*' => Http::response(['data' => [
