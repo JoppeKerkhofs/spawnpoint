@@ -41,6 +41,26 @@ class Modpacks
     }
 
     /**
+     * The name and picture of the pack a Modrinth link points at, for a pack that was pasted
+     * and not picked. Null when the link names no project or Modrinth does not know it.
+     *
+     * @return array{name: string, icon: string|null}|null
+     *
+     * @throws ConnectionException
+     * @throws RequestException
+     */
+    public static function fromLink(string $link): ?array
+    {
+        if (preg_match('#^https://modrinth\.com/[a-z]+/([A-Za-z0-9._-]+)#', $link, $found) !== 1) {
+            return null;
+        }
+
+        $project = self::http()->get("https://api.modrinth.com/v2/project/{$found[1]}")->throw()->json();
+
+        return blank($project['title'] ?? null) ? null : ['name' => (string) $project['title'], 'icon' => ($project['icon_url'] ?? null) ?: null];
+    }
+
+    /**
      * List the versions of a pack, newest first, for the platforms where one can be chosen.
      *
      * @param  'MODRINTH'|'FTBA'  $platform

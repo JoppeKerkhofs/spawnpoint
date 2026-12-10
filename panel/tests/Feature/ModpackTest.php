@@ -59,6 +59,25 @@ test('a search can be sorted and continued where the last page ended', function 
     $this->getJson(route('modpacks.search', ['platform' => 'MODRINTH', 'offset' => -1]))->assertStatus(422);
 });
 
+test('a pack given as a link gets its name and picture from modrinth', function () {
+    Node::factory()->create();
+    Http::fake([
+        'api.modrinth.com/v2/project/cobblemon-fabric' => Http::response(['title' => 'Cobblemon Official', 'icon_url' => 'https://cdn.modrinth.com/data/x/icon.png']),
+        'api.modrinth.com/*' => Http::response(status: 500),
+        '*' => Http::response(status: 202),
+    ]);
+    $this->actingAs(User::factory()->admin()->create());
+    $link = 'https://modrinth.com/modpack/cobblemon-fabric/version/1.6';
+
+    $this->post(route('servers.store'), packForm(['modpack_project' => $link, 'modpack_name' => $link, 'modpack_icon' => '']));
+    expect(Server::firstWhere('slug', 'cobblemon')->modpack)->toMatchArray(['project' => $link, 'name' => 'Cobblemon Official', 'icon' => 'https://cdn.modrinth.com/data/x/icon.png']);
+
+    // Modrinth not answering never stops the server from being made.
+    $other = 'https://modrinth.com/modpack/unknown';
+    $this->post(route('servers.store'), packForm(['slug' => 'other', 'modpack_project' => $other, 'modpack_name' => $other, 'modpack_icon' => '']));
+    expect(Server::firstWhere('slug', 'other')->modpack)->toMatchArray(['name' => $other, 'icon' => null]);
+});
+
 test('curseforge search sends the key and never returns it', function () {
     config(['panel.curseforge_key' => 'secret-key']);
     Http::fake(['api.curseforge.com/*' => Http::response(['data' => [
