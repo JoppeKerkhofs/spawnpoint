@@ -21,6 +21,9 @@ class ModpackSearchController extends Controller
         $input = $request->validate([
             'platform' => ['required', Rule::in(Server::PACK_TYPES)],
             'q' => ['nullable', 'string', 'max:100'],
+            'sort' => ['nullable', Rule::in(Modpacks::SORTS)],
+            // CurseForge answers nothing past ten thousand.
+            'offset' => ['nullable', 'integer', 'between:0,9980'],
         ]);
 
         if ($input['platform'] === 'AUTO_CURSEFORGE' && blank(Setting::value('curseforge_key'))) {
@@ -28,7 +31,7 @@ class ModpackSearchController extends Controller
         }
 
         try {
-            return response()->json(['packs' => Modpacks::search($input['platform'], (string) ($input['q'] ?? ''))]);
+            return response()->json(['packs' => Modpacks::search($input['platform'], (string) ($input['q'] ?? ''), $input['sort'] ?? 'relevance', (int) ($input['offset'] ?? 0))]);
         } catch (ConnectionException|RequestException $exception) {
             $refusedKey = $input['platform'] === 'AUTO_CURSEFORGE' && $exception instanceof RequestException && $exception->response->status() === 403;
 

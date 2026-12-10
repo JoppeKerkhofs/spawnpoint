@@ -4,6 +4,7 @@ namespace App\Actions\Servers;
 
 use App\Models\ActivityLog;
 use App\Models\Server;
+use App\Services\Modpacks;
 use App\Services\NodeClient;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -83,10 +84,15 @@ class UpdateServer
             return null;
         }
 
+        // A pasted link comes without a name or picture of its own; Modrinth not answering is no reason to refuse it.
+        $looked = blank($data['modpack_icon'] ?? null) && str_starts_with((string) $data['modpack_project'], 'https://')
+            ? rescue(fn (): ?array => Modpacks::fromLink($data['modpack_project']), report: false)
+            : null;
+
         return [
             'project' => $data['modpack_project'],
-            'name' => $data['modpack_name'] ?? $data['modpack_project'],
-            'icon' => $data['modpack_icon'] ?? null,
+            'name' => $looked['name'] ?? $data['modpack_name'] ?? $data['modpack_project'],
+            'icon' => $looked['icon'] ?? $data['modpack_icon'] ?? null,
             'version' => $data['modpack_version'] ?? null,
             'version_name' => $data['modpack_version_name'] ?? null,
         ];
