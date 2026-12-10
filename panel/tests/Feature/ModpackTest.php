@@ -78,6 +78,42 @@ test('a pack given as a link gets its name and picture from modrinth', function 
     expect(Server::firstWhere('slug', 'other')->modpack)->toMatchArray(['name' => $other, 'icon' => null]);
 });
 
+test('a curseforge pack offers its versions, and a chosen one reaches the node', function () {
+    config(['panel.curseforge_key' => 'secret-key']);
+    Node::factory()->create();
+    Http::fake([
+        'api.curseforge.com/v1/mods/search*' => Http::response(['data' => [['id' => 925200]]]),
+        'api.curseforge.com/v1/mods/925200/files*' => Http::response(['data' => [
+            ['id' => 7001, 'displayName' => 'ATM10 4.1', 'fileDate' => '2026-01-01T00:00:00Z'],
+            ['id' => 7002, 'displayName' => 'ATM10 4.2', 'fileDate' => '2026-02-01T00:00:00Z'],
+        ]]),
+        '*' => Http::response(status: 202),
+    ]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->getJson(route('modpacks.versions', ['platform' => 'AUTO_CURSEFORGE', 'project' => 'all-the-mods-10']))
+        ->assertExactJson(['versions' => [['id' => '7002', 'name' => 'ATM10 4.2'], ['id' => '7001', 'name' => 'ATM10 4.1']]]);
+
+    $form = ['server_type' => 'AUTO_CURSEFORGE', 'modpack_project' => 'all-the-mods-10', 'modpack_version' => '7001', 'modpack_version_name' => 'ATM10 4.1'];
+    $this->post(route('servers.store'), packForm($form));
+    Http::assertSent(fn (Request $request) => $request->method() === 'PUT' && $request['modpack'] === 'all-the-mods-10' && $request['modpack_version'] === '7001');
+
+    $this->post(route('servers.store'), packForm([...$form, 'slug' => 'other', 'modpack_version' => 'abc']))->assertSessionHasErrors('modpack_version');
+});
+
+test('a pasted link is looked up for the picker', function () {
+    Http::fake([
+        'api.modrinth.com/v2/project/cobblemon-fabric' => Http::response(['title' => 'Cobblemon Official', 'icon_url' => 'https://cdn.modrinth.com/data/x/icon.png']),
+        '*' => Http::response(status: 404),
+    ]);
+    $this->actingAs(User::factory()->admin()->create());
+
+    $this->getJson(route('modpacks.lookup', ['link' => 'https://modrinth.com/modpack/cobblemon-fabric/version/1.6']))
+        ->assertExactJson(['name' => 'Cobblemon Official', 'icon' => 'https://cdn.modrinth.com/data/x/icon.png']);
+    $this->getJson(route('modpacks.lookup', ['link' => 'https://modrinth.com/modpack/unknown']))->assertNotFound();
+    $this->getJson(route('modpacks.lookup', ['link' => 'https://evil.example/modpack/x']))->assertStatus(422);
+});
+
 test('curseforge search sends the key and never returns it', function () {
     config(['panel.curseforge_key' => 'secret-key']);
     Http::fake(['api.curseforge.com/*' => Http::response(['data' => [

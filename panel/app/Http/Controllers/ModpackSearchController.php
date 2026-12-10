@@ -47,7 +47,7 @@ class ModpackSearchController extends Controller
     public function versions(Request $request): JsonResponse
     {
         $input = $request->validate([
-            'platform' => ['required', Rule::in(['MODRINTH', 'FTBA'])],
+            'platform' => ['required', Rule::in(Server::PACK_TYPES)],
             // A slug or number only: it becomes part of an address on the platform's API.
             'project' => ['required', 'string', 'max:100', 'regex:/^[A-Za-z0-9._-]+$/'],
         ]);
@@ -56,6 +56,20 @@ class ModpackSearchController extends Controller
             return response()->json(['versions' => Modpacks::versions($input['platform'], $input['project'])]);
         } catch (ConnectionException|RequestException) {
             return response()->json(['versions' => []]);
+        }
+    }
+
+    /**
+     * The name and picture of the pack behind a pasted Modrinth link, so the form can show what was pasted.
+     */
+    public function lookup(Request $request): JsonResponse
+    {
+        $input = $request->validate(['link' => ['required', 'string', 'max:200', 'regex:/^https:\/\/modrinth\.com\/[A-Za-z0-9._\/-]+$/']]);
+
+        try {
+            return response()->json(Modpacks::fromLink($input['link']) ?? abort(404));
+        } catch (ConnectionException|RequestException) {
+            abort(404);
         }
     }
 }

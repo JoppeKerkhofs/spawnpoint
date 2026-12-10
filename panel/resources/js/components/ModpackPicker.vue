@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { t } from '@/lib/i18n';
 import type { Modpack, PackPlatform } from '@/lib/servers';
-import { search, versions as versionsRoute } from '@/routes/modpacks';
+import { lookup, search, versions as versionsRoute } from '@/routes/modpacks';
 
 type Pack = Modpack & { description: string; downloads: number };
 
@@ -53,6 +53,16 @@ let latestSearch = 0;
 // With `next` the following page is added to the list; without it the list starts over.
 const load = async (next = false) => {
     const current = ++latestSearch;
+
+    // Without a key there is nothing to ask CurseForge; the form says so instead.
+    if (platform.value === 'AUTO_CURSEFORGE' && !props.curseforge) {
+        packs.value = [];
+        more.value = false;
+        loading.value = false;
+
+        return;
+    }
+
     const offset = next ? packs.value.length : 0;
     loading.value = true;
     message.value = '';
@@ -151,9 +161,26 @@ watch(
     { immediate: true },
 );
 
-watch(link, (url) => {
-    if (url.trim()) {
-        picked.value = { project: url.trim(), name: url.trim(), icon: null };
+// A pasted link is picked at once under its own text, and gets the pack's name and picture when Modrinth knows it.
+watch(link, async (typed) => {
+    const url = typed.trim();
+
+    if (!url) {
+        return;
+    }
+
+    picked.value = { project: url, name: url, icon: null };
+
+    try {
+        const response = await fetch(lookup.url({ query: { link: url } }), {
+            headers: { Accept: 'application/json' },
+        });
+
+        if (response.ok && picked.value?.project === url) {
+            picked.value = { project: url, ...(await response.json()) };
+        }
+    } catch {
+        // The server looks it up again when the form is saved.
     }
 });
 
@@ -162,7 +189,7 @@ const pick = (pack: Pack) => {
     link.value = '';
 };
 
-// CurseForge has no version choice here, and a pasted link already names its version.
+// A pasted link already names its version.
 const versions = ref<{ id: string; name: string }[]>([]);
 const version = ref(props.initial?.version ?? '');
 
@@ -174,11 +201,7 @@ watch(
         }
         versions.value = [];
 
-        if (
-            !project ||
-            platform.value === 'AUTO_CURSEFORGE' ||
-            project.startsWith('https://')
-        ) {
+        if (!project || project.startsWith('https://')) {
             return;
         }
 
@@ -383,9 +406,19 @@ const compact = new Intl.NumberFormat(undefined, { notation: 'compact' });
             </select>
         </div>
 
-        <p v-if="picked" class="text-sm">
+        <p v-if="picked" class="flex items-center gap-2 text-sm">
             <span class="text-muted-foreground">{{ t('Selected:') }}</span>
-            <span class="font-semibold text-primary"> {{ picked.name }}</span>
+            <img
+                v-if="picked.icon"
+                :src="picked.icon"
+                alt=""
+                width="24"
+                height="24"
+                class="size-6 rounded-sm"
+            />
+            <span class="min-w-0 font-semibold break-all text-primary">{{
+                picked.name
+            }}</span>
         </p>
         <InputError :message="error" />
     </div>
