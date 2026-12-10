@@ -55,6 +55,15 @@ test('curseforge search sends the key and never returns it', function () {
     Http::assertSent(fn (Request $request) => $request->header('x-api-key') === ['secret-key']);
 });
 
+test('a key curseforge refuses is named in the picker', function () {
+    config(['panel.curseforge_key' => 'wrong-key']);
+    Http::fake(['api.curseforge.com/*' => Http::response(status: 403)]);
+
+    $this->actingAs(User::factory()->admin()->create())
+        ->getJson(route('modpacks.search', ['platform' => 'AUTO_CURSEFORGE']))
+        ->assertStatus(502)->assertJsonPath('message', 'CurseForge refused the API key saved in the panel settings.');
+});
+
 test('curseforge cannot be searched or installed without a key', function () {
     Node::factory()->create();
     Http::fake();
