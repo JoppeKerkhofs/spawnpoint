@@ -44,6 +44,7 @@ test('panel settings override the environment and an emptied one falls back to i
 });
 
 test('the curseforge key is stored encrypted, kept when the field is empty, and never sent to the browser', function () {
+    Http::fake(['api.curseforge.com/*' => Http::response()]);
     $this->actingAs($this->admin)->put(route('panel-settings.update'), settingsForm(['curseforge_key' => '$2a$10$secret']));
 
     expect(DB::table('settings')->where('key', 'curseforge_key')->value('value'))->not->toContain('secret')
@@ -58,6 +59,19 @@ test('the curseforge key is stored encrypted, kept when the field is empty, and 
 
     $this->put(route('panel-settings.update'), settingsForm(['remove_curseforge_key' => '1']));
     expect(Setting::value('curseforge_key'))->toBeEmpty();
+});
+
+test('a key curseforge refuses is not saved, and one it cannot be asked about is', function () {
+    Http::fake(['api.curseforge.com/*' => Http::sequence()->pushStatus(403)->pushStatus(500)]);
+    $this->actingAs($this->admin);
+
+    $this->put(route('panel-settings.update'), settingsForm(['curseforge_key' => 'fd6dbc19-not-a-key']))->assertSessionHasErrors('curseforge_key');
+    expect(Setting::value('curseforge_key'))->toBeEmpty();
+    Http::assertSent(fn ($request) => $request->header('x-api-key') === ['fd6dbc19-not-a-key']);
+
+    // CurseForge being down is no reason to refuse a key.
+    $this->put(route('panel-settings.update'), settingsForm(['curseforge_key' => '$2a$10$secret']))->assertSessionHasNoErrors();
+    expect(Setting::value('curseforge_key'))->toBe('$2a$10$secret');
 });
 
 test('panel settings reject a bad domain and are closed to viewers', function () {

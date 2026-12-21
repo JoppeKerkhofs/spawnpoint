@@ -1892,7 +1892,7 @@
             "get": {
                 "summary": "Search CurseForge's modpacks, for a launcher",
                 "x-ability": "servers:join",
-                "description": "Needs servers:join and no server: for a launcher's own pack browser, since CurseForge answers only to the panel's key. \"q\" is the search text; without it the most downloaded packs. Each pack has project (its short name on CurseForge), name, description, icon and downloads.",
+                "description": "Needs servers:join and no server: for a launcher's own pack browser, since CurseForge answers only to the panel's key. \"q\" is the search text; without it the most downloaded packs. \"sort\" orders them: downloads (the default), relevance, newest or updated. An answer holds at most 20 packs; \"offset\" is how many to skip. Each pack has project (its short name on CurseForge), name, description, icon and downloads.",
                 "responses": {
                     "200": {
                         "description": "The packs"

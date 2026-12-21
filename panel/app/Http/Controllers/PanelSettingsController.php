@@ -7,6 +7,7 @@ use App\Models\Node;
 use App\Models\Setting;
 use App\Services\CloudflareDns;
 use App\Services\MemoryLimit;
+use App\Services\Modpacks;
 use App\Services\NodeClient;
 use App\Services\PortalReleases;
 use Illuminate\Http\Client\ConnectionException;
@@ -15,6 +16,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -89,6 +91,15 @@ class PanelSettingsController extends Controller
             // An IP address, or a hostname for a CNAME record.
             'dns_target' => ['nullable', 'string', 'max:253', 'regex:/^([0-9a-fA-F:.]+|[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+)$/'],
         ], $fields));
+
+        // CurseForge answers 403 to a key it does not know. Anything else, also no answer at all, lets the key through.
+        if ($saves('curseforge_key') && filled($data['curseforge_key'] ?? null) && ! ($data['remove_curseforge_key'] ?? false)) {
+            $refused = rescue(fn (): bool => Modpacks::http()->withHeaders(['x-api-key' => $data['curseforge_key']])->get('https://api.curseforge.com/v1/games/432')->status() === 403, false, report: false);
+
+            if ($refused) {
+                throw ValidationException::withMessages(['curseforge_key' => __('CurseForge refuses this key. Get one at console.curseforge.com, under API keys: a token from the CurseForge website does not work.')]);
+            }
+        }
 
         if ($saves('base_domain')) {
             Setting::put('base_domain', $data['base_domain']);
