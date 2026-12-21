@@ -63,7 +63,7 @@ class Modpacks
     /**
      * List the versions of a pack, newest first, for the platforms where one can be chosen.
      *
-     * @param  'MODRINTH'|'FTBA'  $platform
+     * @param  'MODRINTH'|'AUTO_CURSEFORGE'|'FTBA'  $platform
      * @return list<array{id: string, name: string}>
      *
      * @throws ConnectionException
@@ -72,6 +72,10 @@ class Modpacks
     public static function versions(string $platform, string $project): array
     {
         $versions = [];
+
+        if ($platform === 'AUTO_CURSEFORGE') {
+            return self::curseforgeVersions($project);
+        }
 
         if ($platform === 'FTBA') {
             $pack = self::http()->get("https://api.feed-the-beast.com/v1/modpacks/public/modpack/{$project}")->throw()->json();

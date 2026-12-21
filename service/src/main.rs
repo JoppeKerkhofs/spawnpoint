@@ -157,7 +157,7 @@ struct ServerConfig {
     modpack: Option<String>,
     #[serde(default)]
     cf_api_key: Option<String>,
-    // A specific FTB pack version; none installs the newest.
+    // A specific FTB pack version or CurseForge file; none installs the newest.
     #[serde(default)]
     modpack_version: Option<String>,
     // A picture for the Minecraft image to fetch as server-icon.png while the server has none.
@@ -286,6 +286,9 @@ impl ServerConfig {
             ("AUTO_CURSEFORGE", Some(pack)) => {
                 env.push(format!("CF_SLUG={pack}"));
                 env.push(format!("CF_API_KEY={}", self.cf_api_key.as_deref().unwrap_or_default()));
+                if let Some(version) = &self.modpack_version {
+                    env.push(format!("CF_FILE_ID={version}"));
+                }
             }
             ("FTBA", Some(pack)) => {
                 env.push(format!("FTB_MODPACK_ID={pack}"));
@@ -1488,6 +1491,15 @@ mod tests {
         assert_eq!(pack("MODRINTH", json!("https://modrinth.com/modpack/cobblemon-fabric/version/1.6")).validate(), Ok(()));
         assert!(pack("MODRINTH", json!("cobblemon-fabric")).env().contains(&"MODRINTH_MODPACK=cobblemon-fabric".to_owned()));
         assert!(pack("AUTO_CURSEFORGE", json!("all-the-mods-10")).env().contains(&"CF_API_KEY=$2a$10$key".to_owned()));
+        assert!(!pack("AUTO_CURSEFORGE", json!("all-the-mods-10")).env().iter().any(|e| e.starts_with("CF_FILE_ID=")));
+        let fixed = config(|value| {
+            value["server_type"] = json!("AUTO_CURSEFORGE");
+            value["modpack"] = json!("all-the-mods-10");
+            value["cf_api_key"] = json!("$2a$10$key");
+            value["modpack_version"] = json!("7001");
+        })
+        .unwrap();
+        assert!(fixed.validate().is_ok() && fixed.env().contains(&"CF_FILE_ID=7001".to_owned()));
         let ftb = config(|value| {
             value["server_type"] = json!("FTBA");
             value["modpack"] = json!("100");

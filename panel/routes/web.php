@@ -67,6 +67,7 @@ Route::middleware(['auth', 'verified', RequireTwoFactor::class])->group(function
     Route::middleware('can:search-modpacks')->group(function () {
         Route::get('modpacks/search', ModpackSearchController::class)->name('modpacks.search');
         Route::get('modpacks/versions', [ModpackSearchController::class, 'versions'])->name('modpacks.versions');
+        Route::get('modpacks/lookup', [ModpackSearchController::class, 'lookup'])->name('modpacks.lookup');
     });
 
     Route::middleware('can:act,server,"configure"')->group(function () {

@@ -9,6 +9,7 @@ use Closure;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
+use Illuminate\Validation\Rule;
 
 /**
  * CurseForge for a launcher's own pack browser, without a server: only the panel's key may ask.
@@ -28,13 +29,17 @@ class CurseForgeController extends Controller implements HasMiddleware
     }
 
     /**
-     * Search the packs, most downloaded first.
+     * Search the packs, twenty at a time, most downloaded first unless another order is asked.
      */
     public function index(Request $request): JsonResponse
     {
-        $data = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
+        $data = $request->validate([
+            'q' => ['nullable', 'string', 'max:100'],
+            'sort' => ['nullable', Rule::in(Modpacks::SORTS)],
+            'offset' => ['nullable', 'integer', 'between:0,9980'],
+        ]);
 
-        return response()->json(['packs' => Modpacks::search('AUTO_CURSEFORGE', (string) ($data['q'] ?? ''), 'downloads')]);
+        return response()->json(['packs' => Modpacks::search('AUTO_CURSEFORGE', (string) ($data['q'] ?? ''), $data['sort'] ?? 'downloads', (int) ($data['offset'] ?? 0))]);
     }
 
     /**
