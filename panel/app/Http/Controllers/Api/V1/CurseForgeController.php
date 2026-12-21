@@ -34,7 +34,7 @@ class CurseForgeController extends Controller implements HasMiddleware
     {
         $data = $request->validate(['q' => ['nullable', 'string', 'max:100']]);
 
-        return response()->json(['packs' => Modpacks::search('AUTO_CURSEFORGE', (string) ($data['q'] ?? ''))]);
+        return response()->json(['packs' => Modpacks::search('AUTO_CURSEFORGE', (string) ($data['q'] ?? ''), 'downloads')]);
     }
 
     /**

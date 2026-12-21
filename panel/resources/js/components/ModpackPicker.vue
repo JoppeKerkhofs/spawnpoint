@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -29,8 +29,20 @@ const platformLabel = computed(
     () => platforms.find((option) => option.value === platform.value)!.label,
 );
 
+// The same names and page size as App\Services\Modpacks.
+const sorts = [
+    { value: 'relevance', label: 'Relevance' },
+    { value: 'downloads', label: 'Downloads' },
+    { value: 'newest', label: 'Newest' },
+    { value: 'updated', label: 'Recently updated' },
+] as const;
+const PAGE = 20;
+
 const query = ref('');
+const sort = ref<(typeof sorts)[number]['value']>('relevance');
 const packs = ref<Pack[]>([]);
+// Whether the catalogue may hold more than is listed: the last page came back full.
+const more = ref(false);
 const loading = ref(false);
 const message = ref('');
 const picked = ref<Modpack | null>(props.initial ?? null);
@@ -38,26 +50,55 @@ const link = ref('');
 
 let latestSearch = 0;
 
-const load = async () => {
+// With `next` the following page is added to the list; without it the list starts over.
+const load = async (next = false) => {
     const current = ++latestSearch;
+    const offset = next ? packs.value.length : 0;
     loading.value = true;
     message.value = '';
 
     try {
         const response = await fetch(
-            search.url({ query: { platform: platform.value, q: query.value } }),
+            search.url({
+                query: {
+                    platform: platform.value,
+                    q: query.value,
+                    sort: sort.value,
+                    offset,
+                },
+            }),
             { headers: { Accept: 'application/json' } },
         );
         const body = await response.json();
 
         // A slower, older search must not overwrite a newer one.
         if (current === latestSearch) {
-            packs.value = response.ok ? body.packs : [];
+            const found: Pack[] = response.ok ? body.packs : [];
+            // A catalogue that changed between two pages can repeat a pack.
+            const known = new Set(packs.value.map((pack) => pack.project));
+
+            packs.value = next
+                ? [
+                      ...packs.value,
+                      ...found.filter((pack) => !known.has(pack.project)),
+                  ]
+                : found;
+            // A list that starts over is read from its top, or its end would ask for the next page at once.
+            if (!next) {
+                await nextTick();
+                shown.value?.scrollTo(0, 0);
+            }
+
+            more.value = found.length >= PAGE;
             message.value = response.ok ? '' : body.message;
         }
     } catch {
         if (current === latestSearch) {
-            packs.value = [];
+            if (!next) {
+                packs.value = [];
+            }
+
+            more.value = false;
             message.value = t('The modpack list could not be loaded.');
         }
     } finally {
@@ -73,6 +114,29 @@ watch(query, () => {
     clearTimeout(debounce);
     debounce = setTimeout(load, 300);
 });
+
+watch(sort, () => void load());
+
+// The next page loads when the end of the list scrolls into view.
+const end = ref<HTMLElement | null>(null);
+const shown = ref<HTMLElement | null>(null);
+const nearEnd = new IntersectionObserver(([entry]) => {
+    if (entry.isIntersecting && more.value && !loading.value) {
+        void load(true);
+    }
+});
+
+watch(end, (now, before) => {
+    if (before) {
+        nearEnd.unobserve(before);
+    }
+
+    if (now) {
+        nearEnd.observe(now);
+    }
+});
+
+onBeforeUnmount(() => nearEnd.disconnect());
 
 watch(
     platform,
@@ -183,18 +247,41 @@ const compact = new Intl.NumberFormat(undefined, { notation: 'compact' });
         </p>
 
         <template v-else>
-            <div class="grid gap-2">
-                <Label for="pack_search" class="sr-only">{{
-                    t('Search modpacks')
-                }}</Label>
-                <Input
-                    id="pack_search"
-                    v-model="query"
-                    type="search"
-                    :placeholder="
-                        t('Search :platform', { platform: platformLabel })
-                    "
-                />
+            <div class="flex flex-wrap gap-2">
+                <div class="min-w-48 flex-1">
+                    <Label for="pack_search" class="sr-only">{{
+                        t('Search modpacks')
+                    }}</Label>
+                    <Input
+                        id="pack_search"
+                        v-model="query"
+                        type="search"
+                        :placeholder="
+                            t('Search :platform', { platform: platformLabel })
+                        "
+                    />
+                </div>
+                <!-- FTB's list has no order to choose. -->
+                <div v-if="platform !== 'FTBA'">
+                    <Label for="pack_sort" class="sr-only">{{
+                        t('Sort by')
+                    }}</Label>
+                    <select
+                        id="pack_sort"
+                        v-model="sort"
+                        class="h-9 rounded-md border border-input bg-card px-2.5 text-sm"
+                    >
+                        <option
+                            v-for="option in sorts"
+                            :key="option.value"
+                            :value="option.value"
+                        >
+                            {{
+                                t('Sort by: :order', { order: t(option.label) })
+                            }}
+                        </option>
+                    </select>
+                </div>
             </div>
 
             <p role="status" class="text-sm text-muted-foreground">
@@ -207,9 +294,10 @@ const compact = new Intl.NumberFormat(undefined, { notation: 'compact' });
             </p>
 
             <div
+                ref="shown"
                 role="radiogroup"
                 :aria-label="t('Modpack')"
-                class="flex flex-col gap-2"
+                class="flex max-h-96 flex-col gap-2 overflow-y-auto pr-1"
             >
                 <label
                     v-for="pack in packs"
@@ -249,6 +337,7 @@ const compact = new Intl.NumberFormat(undefined, { notation: 'compact' });
                         }}</span
                     >
                 </label>
+                <div v-if="more" ref="end" class="h-px shrink-0"></div>
             </div>
 
             <div v-if="platform === 'MODRINTH'" class="grid gap-2">

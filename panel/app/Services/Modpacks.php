@@ -15,22 +15,49 @@ class Modpacks
 
     private const int CURSEFORGE_MODPACKS = 4471;
 
+    // How a search can be ordered, and how many packs one page of it holds.
+    public const array SORTS = ['relevance', 'downloads', 'newest', 'updated'];
+
+    public const int PAGE = 20;
+
     /**
-     * Search a platform for modpacks, most downloaded first.
+     * Search a platform for modpacks, one page at a time; $offset is how many packs came before.
+     * FTB's list has neither an order nor pages.
      *
      * @param  'MODRINTH'|'AUTO_CURSEFORGE'|'FTBA'  $platform
+     * @param  'relevance'|'downloads'|'newest'|'updated'  $sort
      * @return list<array{project: string, name: string, description: string, icon: string|null, downloads: int}>
      *
      * @throws ConnectionException
      * @throws RequestException
      */
-    public static function search(string $platform, string $query): array
+    public static function search(string $platform, string $query, string $sort = 'relevance', int $offset = 0): array
     {
         return match ($platform) {
-            'AUTO_CURSEFORGE' => self::curseforge($query),
-            'FTBA' => self::ftb($query),
-            default => self::modrinth($query),
+            'AUTO_CURSEFORGE' => self::curseforge($query, $sort, $offset),
+            'FTBA' => $offset > 0 ? [] : self::ftb($query),
+            default => self::modrinth($query, $sort, $offset),
         };
+    }
+
+    /**
+     * The name and picture of the pack a Modrinth link points at, for a pack that was pasted
+     * and not picked. Null when the link names no project or Modrinth does not know it.
+     *
+     * @return array{name: string, icon: string|null}|null
+     *
+     * @throws ConnectionException
+     * @throws RequestException
+     */
+    public static function fromLink(string $link): ?array
+    {
+        if (preg_match('#^https://modrinth\.com/[a-z]+/([A-Za-z0-9._-]+)#', $link, $found) !== 1) {
+            return null;
+        }
+
+        $project = self::http()->get("https://api.modrinth.com/v2/project/{$found[1]}")->throw()->json();
+
+        return blank($project['title'] ?? null) ? null : ['name' => (string) $project['title'], 'icon' => ($project['icon_url'] ?? null) ?: null];
     }
 
     /**
@@ -260,15 +287,17 @@ class Modpacks
     /**
      * @return list<array{project: string, name: string, description: string, icon: string|null, downloads: int}>
      */
-    private static function modrinth(string $query): array
+    private static function modrinth(string $query, string $sort, int $offset): array
     {
         $hits = Http::connectTimeout(2)->timeout(5)
             ->withUserAgent('self-hosted-minecraft-panel')
             ->get('https://api.modrinth.com/v2/search', [
                 'query' => $query,
                 'facets' => '[["project_type:modpack"],["server_side:required","server_side:optional"]]',
-                'index' => $query === '' ? 'downloads' : 'relevance',
-                'limit' => 10,
+                // Without a search every pack is as relevant as the next.
+                'index' => $sort === 'relevance' && $query === '' ? 'downloads' : $sort,
+                'limit' => self::PAGE,
+                'offset' => $offset,
             ])
             ->throw()
             ->json('hits');
@@ -290,7 +319,7 @@ class Modpacks
     /**
      * @return list<array{project: string, name: string, description: string, icon: string|null, downloads: int}>
      */
-    private static function curseforge(string $query): array
+    private static function curseforge(string $query, string $sort, int $offset): array
     {
         $mods = Http::connectTimeout(2)->timeout(5)
             ->withHeaders(['x-api-key' => (string) Setting::value('curseforge_key')])
@@ -298,10 +327,11 @@ class Modpacks
                 'gameId' => self::CURSEFORGE_MINECRAFT,
                 'classId' => self::CURSEFORGE_MODPACKS,
                 'searchFilter' => $query,
-                // Sort field 6 is total downloads.
-                'sortField' => 6,
+                // CurseForge's sort fields: popularity, total downloads, release date, last update.
+                'sortField' => ['relevance' => 2, 'downloads' => 6, 'newest' => 11, 'updated' => 3][$sort],
                 'sortOrder' => 'desc',
-                'pageSize' => 10,
+                'pageSize' => self::PAGE,
+                'index' => $offset,
             ])
             ->throw()
             ->json('data');

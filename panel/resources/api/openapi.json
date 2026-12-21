@@ -1876,7 +1876,7 @@
             "get": {
                 "summary": "Search modpacks",
                 "x-ability": "modpacks:search",
-                "description": "Needs modpacks:search. Modrinth, CurseForge or FTB, chosen with ?platform=.",
+                "description": "Needs modpacks:search. Modrinth, CurseForge or FTB, chosen with ?platform=. \"q\" is the search text. \"sort\" orders the packs: relevance (the default), downloads, newest or updated. An answer holds at most 20 packs; \"offset\" is how many to skip, to ask for the next 20. FTB has neither an order nor a second page.",
                 "responses": {
                     "200": {
                         "description": "The results"
