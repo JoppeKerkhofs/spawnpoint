@@ -6,6 +6,7 @@ use App\Models\Setting;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 
 class Modpacks
@@ -208,7 +209,7 @@ class Modpacks
      * whose author forbids outside downloads has no address, and a page to fetch it from by hand.
      *
      * @param  list<int>  $files
-     * @return list<array{project: int, file: int, name: string, url: string|null, page: string|null}>
+     * @return list<array{project: int, file: int, name: string, url: string|null, page: string|null, sha1: string|null}>
      *
      * @throws ConnectionException
      * @throws RequestException
@@ -229,6 +230,8 @@ class Modpacks
             'name' => (string) $file['fileName'],
             'url' => filled($file['downloadUrl'] ?? null) ? (string) $file['downloadUrl'] : null,
             'page' => filled($file['downloadUrl'] ?? null) || ! isset($pages[$file['modId']]['websiteUrl']) ? null : "{$pages[$file['modId']]['websiteUrl']}/files/{$file['id']}",
+            // Algorithm 1 is SHA-1: a launcher knows by it that a file fetched by hand is the right one.
+            'sha1' => Arr::first($file['hashes'] ?? [], fn (array $hash): bool => ($hash['algo'] ?? null) === 1)['value'] ?? null,
         ], $found));
     }
 
