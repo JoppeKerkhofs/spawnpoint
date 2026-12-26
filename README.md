@@ -235,7 +235,8 @@ same answer lists everything in the server's `shaderpacks` and `resourcepacks` f
 For a CurseForge server `/servers/{server}/client-pack` says where the pack's zip is. The files
 of the pack are named in the `manifest.json` inside it; the launcher posts their numbers to
 `/servers/{server}/client-pack/files` and gets back where each is downloaded, so the CurseForge
-key never leaves the panel.
+key never leaves the panel. Each file comes with its SHA-1, by which a launcher knows that a file
+the player fetched by hand is the right one.
 
 A launcher that installs packs without a server can ask the same of any CurseForge pack:
 `/curseforge/packs` searches, `/curseforge/packs/{pack}/versions` lists a pack's versions,

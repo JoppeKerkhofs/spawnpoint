@@ -159,7 +159,7 @@ test('a curseforge server says where its pack and the files in it are downloaded
         'api.curseforge.com/v1/mods/925200/files/7001' => Http::response(['data' => ['downloadUrl' => 'https://edge.forgecdn.net/files/7/1/atm10.zip']]),
         'api.curseforge.com/v1/mods/files' => Http::response(['data' => [
             ['id' => 5101366, 'modId' => 238222, 'fileName' => 'jei.jar', 'downloadUrl' => 'https://edge.forgecdn.net/files/5101/366/jei.jar'],
-            ['id' => 222222, 'modId' => 111111, 'fileName' => 'x.jar', 'downloadUrl' => null],
+            ['id' => 222222, 'modId' => 111111, 'fileName' => 'x.jar', 'downloadUrl' => null, 'hashes' => [['value' => 'md5-x', 'algo' => 2], ['value' => 'sha1-x', 'algo' => 1]]],
         ]]),
         'api.curseforge.com/v1/mods' => Http::response(['data' => [['id' => 111111, 'links' => ['websiteUrl' => 'https://www.curseforge.com/minecraft/mc-mods/x']]]]),
         '*' => Http::response(status: 404),
@@ -170,8 +170,8 @@ test('a curseforge server says where its pack and the files in it are downloaded
         'page' => 'https://www.curseforge.com/minecraft/modpacks/all-the-mods-10',
     ]);
     $files = $this->postJson('/api/v1/servers/modded/client-pack/files', ['files' => [5101366, 222222]], bearer($this->join))->assertOk()->assertExactJson(['files' => [
-        ['project' => 238222, 'file' => 5101366, 'name' => 'jei.jar', 'url' => 'https://edge.forgecdn.net/files/5101/366/jei.jar', 'page' => null],
-        ['project' => 111111, 'file' => 222222, 'name' => 'x.jar', 'url' => null, 'page' => 'https://www.curseforge.com/minecraft/mc-mods/x/files/222222'],
+        ['project' => 238222, 'file' => 5101366, 'name' => 'jei.jar', 'url' => 'https://edge.forgecdn.net/files/5101/366/jei.jar', 'page' => null, 'sha1' => null],
+        ['project' => 111111, 'file' => 222222, 'name' => 'x.jar', 'url' => null, 'page' => 'https://www.curseforge.com/minecraft/mc-mods/x/files/222222', 'sha1' => 'sha1-x'],
     ]]);
 
     expect($pack->getContent().$files->getContent())->not->toContain('secret-key');
