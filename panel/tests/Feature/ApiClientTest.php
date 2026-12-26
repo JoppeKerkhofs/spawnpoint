@@ -84,6 +84,7 @@ test('a pack server lists only what was changed on top of the pack, without mods
         'node.test:8080/servers/modded/download*' => nodeFiles([
             '.modrinth-modpack-manifest.json' => ['files' => ['mods/pack.jar', 'mods/taken-out.jar', 'config/x.toml'], 'versionId' => 'NEW'],
         ]),
+        'node.test:8080/servers/modded/client-files' => Http::response([]),
         'node.test:8080/servers/modded/mods' => Http::response([
             ['name' => 'pack.jar', 'size' => 1, 'sha512' => 'h-pack'],
             ['name' => 'sodium.jar', 'size' => 9, 'sha512' => 'h-sodium'],
@@ -133,7 +134,7 @@ test('one jar is passed on from the mods folder and nothing else', function () {
 
 test('joining needs its ability and a server the owner may see, not the files permission', function () {
     clientServer(['server_type' => 'FABRIC', 'mc_version' => '1.21.10']);
-    Http::fake(['node.test:8080/servers/modded/mods' => Http::response([]), '*' => Http::response(status: 404)]);
+    Http::fake(['node.test:8080/servers/modded/mods' => Http::response([]), 'node.test:8080/servers/modded/client-files' => Http::response([]), '*' => Http::response(status: 404)]);
     $viewer = User::factory()->create();
     $outsider = User::factory()->create()->createToken('Launcher', ['servers:join'])->plainTextToken;
     Server::first()->viewers()->attach($viewer, ['permissions' => json_encode([])]);
@@ -253,13 +254,15 @@ test('the files chosen for players are listed with the mods and passed on, and n
     ]);
 
     $this->getJson('/api/v1/servers/modded/client-mods', bearer($this->join))->assertOk()->assertJsonPath('files', $listed);
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/client-files') && $request['paths'] === ['config/create', 'kubejs/client_scripts/a.js']);
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/client-files') && $request['paths'] === ['config/create', 'kubejs/client_scripts/a.js', 'shaderpacks', 'resourcepacks']);
 
     $response = $this->get('/api/v1/servers/modded/client-files/config/create/common.toml', bearer($this->join))->assertOk();
     expect($response->streamedContent())->toBe('abc');
     Http::assertSent(fn (Request $request) => str_contains($request->url(), 'path=config%2Fcreate%2Fcommon.toml'));
 
     $this->get('/api/v1/servers/modded/client-files/kubejs/client_scripts/a.js', bearer($this->join))->assertOk();
+    $this->get('/api/v1/servers/modded/client-files/shaderpacks/a.zip', bearer($this->join))->assertOk();
+    $this->get('/api/v1/servers/modded/client-files/resourcepacks/a.zip', bearer($this->join))->assertOk();
     $this->get('/api/v1/servers/modded/client-files/config/other.toml', bearer($this->join))->assertNotFound();
     $this->get('/api/v1/servers/modded/client-files/config/created.toml', bearer($this->join))->assertNotFound();
     $this->get('/api/v1/servers/modded/client-files/config/create/..%2F..%2Fserver.properties', bearer($this->join))->assertNotFound();

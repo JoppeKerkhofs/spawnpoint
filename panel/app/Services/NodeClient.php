@@ -296,7 +296,7 @@ class NodeClient
     }
 
     /**
-     * The files chosen for players, folders followed, each with its fingerprint.
+     * The files chosen for players and the packs they always get, folders followed, each with its fingerprint.
      *
      * @return list<array{path: string, size: int, sha512: string}>
      *
@@ -305,9 +305,9 @@ class NodeClient
      */
     public function clientFiles(Server $server): array
     {
-        $paths = $server->client_files ?? [];
+        $paths = [...($server->client_files ?? []), ...Server::PLAYER_FOLDERS];
 
-        return $paths === [] ? [] : $this->send('POST', "/servers/{$server->slug}/client-files", ['paths' => $paths], timeout: 30)->json();
+        return $this->send('POST', "/servers/{$server->slug}/client-files", ['paths' => $paths], timeout: 30)->json();
     }
 
     /**
