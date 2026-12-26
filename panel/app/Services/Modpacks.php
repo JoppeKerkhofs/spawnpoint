@@ -209,7 +209,7 @@ class Modpacks
      * whose author forbids outside downloads has no address, and a page to fetch it from by hand.
      *
      * @param  list<int>  $files
-     * @return list<array{project: int, file: int, name: string, url: string|null, page: string|null, sha1: string|null}>
+     * @return list<array{project: int, file: int, name: string, url: string|null, page: string|null, sha1: string|null, kind: string|null}>
      *
      * @throws ConnectionException
      * @throws RequestException
@@ -217,12 +217,17 @@ class Modpacks
     public static function curseforgeFiles(array $files): array
     {
         $found = self::curseforgeApi()->post('https://api.curseforge.com/v1/mods/files', ['fileIds' => $files])->throw()->json('data') ?? [];
-        $closed = array_values(array_unique(array_column(array_filter($found, fn (array $file): bool => blank($file['downloadUrl'] ?? null)), 'modId')));
-        $pages = $closed === [] ? [] : array_column(
-            self::curseforgeApi()->post('https://api.curseforge.com/v1/mods', ['modIds' => $closed])->throw()->json('data') ?? [],
-            'links',
+        // Asked about: what has no address, for its page, and every zip, which is a resource pack or a shader pack.
+        $asked = array_values(array_unique(array_column(array_filter(
+            $found,
+            fn (array $file): bool => blank($file['downloadUrl'] ?? null) || str_ends_with(strtolower((string) $file['fileName']), '.zip'),
+        ), 'modId')));
+        $projects = $asked === [] ? [] : array_column(
+            self::curseforgeApi()->post('https://api.curseforge.com/v1/mods', ['modIds' => $asked])->throw()->json('data') ?? [],
+            null,
             'id',
         );
+        $pages = array_column($projects, 'links', 'id');
 
         return array_values(array_map(fn (array $file): array => [
             'project' => (int) $file['modId'],
@@ -231,6 +236,8 @@ class Modpacks
             'url' => filled($file['downloadUrl'] ?? null) ? (string) $file['downloadUrl'] : null,
             'page' => filled($file['downloadUrl'] ?? null) || ! isset($pages[$file['modId']]['websiteUrl']) ? null : "{$pages[$file['modId']]['websiteUrl']}/files/{$file['id']}",
             // Algorithm 1 is SHA-1: a launcher knows by it that a file fetched by hand is the right one.
+            // CurseForge's classes: 6 is mods, 12 resource packs, 6552 shaders.
+            'kind' => [6 => 'mod', 12 => 'resourcepack', 6552 => 'shader'][$projects[$file['modId']]['classId'] ?? 0] ?? null,
             'sha1' => Arr::first($file['hashes'] ?? [], fn (array $hash): bool => ($hash['algo'] ?? null) === 1)['value'] ?? null,
         ], $found));
     }

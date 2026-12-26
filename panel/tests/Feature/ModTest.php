@@ -114,6 +114,9 @@ test('the catalogue is limited to mods that fit the server', function () {
         'more' => true,
     ])->and(Mods::search(FABRIC, 'sod', 40)['more'])->toBeFalse();
 
+    Mods::search(FABRIC, 'emotes', 0, players: true);
+    Http::assertSent(fn (Request $request): bool => str_ends_with((string) $request['facets'], ',["client_side:required","client_side:optional"],["server_side:unsupported"]]'));
+
     Http::assertSent(fn (Request $request): bool => $request['facets'] === '[["project_type:mod"],["categories:fabric"],["versions:1.21.10"],["server_side:required","server_side:optional"]]'
         && $request['limit'] == 20 && $request['offset'] == 20 && $request['index'] === 'downloads');
     Http::assertSent(fn (Request $request): bool => $request['query'] === 'sod' && $request['index'] === 'relevance');

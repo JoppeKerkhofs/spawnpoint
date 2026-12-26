@@ -41,6 +41,8 @@ class FileController extends Controller
             'entries' => $entries ?? [],
             'clientFiles' => $server->client_files ?? [],
             'clientRoots' => Server::CLIENT_ROOTS,
+            'playerFolders' => Server::PLAYER_FOLDERS,
+            'playerMods' => Server::PLAYER_MODS,
             'file' => $file ?? null,
             'error' => $error ?? null,
             // A closure, so an upload can ask for a fresh token first.

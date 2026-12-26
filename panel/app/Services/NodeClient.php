@@ -316,11 +316,11 @@ class NodeClient
      * @throws ConnectionException
      * @throws RequestException
      */
-    public function installMod(Server $server, string $url, string $name, string $sha512): void
+    public function installMod(Server $server, string $url, string $name, string $sha512, bool $players = false): void
     {
         // The node gives up after 50 seconds, so this never ends before the node does.
         // ponytail: the node answers once the jar is in place; make it a task if mods outgrow that.
-        $this->send('POST', "/servers/{$server->slug}/mods", ['url' => $url, 'name' => $name, 'sha512' => $sha512], timeout: 60);
+        $this->send('POST', "/servers/{$server->slug}/mods", ['url' => $url, 'name' => $name, 'sha512' => $sha512, ...($players ? ['players' => true] : [])], timeout: 60);
     }
 
     /**

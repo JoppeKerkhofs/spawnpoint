@@ -11,6 +11,7 @@ use App\Services\Modpacks;
 use App\Services\Mods;
 use App\Services\NodeClient;
 use Closure;
+use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controllers\HasMiddleware;
@@ -38,7 +39,17 @@ class ClientController extends Controller implements HasMiddleware
         $pack = $server->modpack === null ? null : Mods::runs($server)['files'];
         abort_if($server->modpack !== null && $pack === null, 409, (string) __('The modpack is not installed yet.'));
 
-        return response()->json([...Mods::client($server, $pack), 'files' => (new NodeClient($server->node))->clientFiles($server)]);
+        // The jars for players only are mods to a launcher, wherever the server keeps them.
+        $files = $players = [];
+        foreach ((new NodeClient($server->node))->clientFiles($server) as $file) {
+            if (! str_starts_with($file['path'], Server::PLAYER_MODS.'/')) {
+                $files[] = $file;
+            } elseif (preg_match('#^[^/]+/[^/]+\.jar$#', $file['path'])) {
+                $players[] = ['name' => basename($file['path']), 'size' => $file['size'], 'sha512' => $file['sha512']];
+            }
+        }
+
+        return response()->json([...Mods::client($server, $pack, $players), 'files' => $files]);
     }
 
     /**
@@ -71,12 +82,18 @@ class ClientController extends Controller implements HasMiddleware
     }
 
     /**
-     * One jar from the mods folder. The panel passes it on itself: an address on the node
-     * would open the whole server folder.
+     * One jar from the mods folder, or else from the one for players only. The panel passes
+     * it on itself: an address on the node would open the whole server folder.
      */
     public function mod(Server $server, string $file): StreamedResponse
     {
-        return self::pass($server, "mods/{$file}", 'application/java-archive');
+        try {
+            return self::pass($server, "mods/{$file}", 'application/java-archive');
+        } catch (RequestException $missing) {
+            throw_unless($missing->response->status() === 404, $missing);
+
+            return self::pass($server, Server::PLAYER_MODS."/{$file}", 'application/java-archive');
+        }
     }
 
     /**
