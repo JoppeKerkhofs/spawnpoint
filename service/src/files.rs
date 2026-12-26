@@ -5,7 +5,8 @@ use std::{
     collections::HashMap,
     os::unix::fs::{chown, MetadataExt},
     path::{Path as FsPath, PathBuf},
-    time::UNIX_EPOCH,
+    sync::Mutex,
+    time::{SystemTime, UNIX_EPOCH},
 };
 
 use axum::{
@@ -276,9 +277,29 @@ pub struct PathsBody {
     paths: Vec<String>,
 }
 
+// Jars for the players' games only: the server does not load this folder.
+const PLAYER_MODS: &str = "client-mods";
+
+// A file's fingerprint is read once, and again only when its size or time of change differs.
+// ponytail: an entry stays after its file is gone; clear them if nodes run for years on changing packs.
+static CLIENT_HASHES: Mutex<Option<HashMap<PathBuf, (u64, SystemTime, String)>>> = Mutex::new(None);
+
+fn client_sha512(path: &FsPath, metadata: &std::fs::Metadata) -> std::io::Result<String> {
+    let stamp = (metadata.len(), metadata.modified()?);
+    let known = CLIENT_HASHES.lock().unwrap().get_or_insert_default().get(path).cloned();
+    if let Some((len, modified, hash)) = known {
+        if (len, modified) == stamp {
+            return Ok(hash);
+        }
+    }
+    let hash = sha512(path)?;
+    CLIENT_HASHES.lock().unwrap().get_or_insert_default().insert(path.to_owned(), (stamp.0, stamp.1, hash.clone()));
+    Ok(hash)
+}
+
 fn client_file_limit(relative: &str) -> u64 {
     match relative.split('/').next() {
-        Some("shaderpacks" | "resourcepacks") => MAX_CLIENT_PACK_BYTES,
+        Some("shaderpacks" | "resourcepacks" | PLAYER_MODS) => MAX_CLIENT_PACK_BYTES,
         _ => MAX_CLIENT_FILE_BYTES,
     }
 }
@@ -294,8 +315,7 @@ fn client_file_list(mut todo: Vec<(String, PathBuf)>) -> Vec<Value> {
                 todo.push((format!("{relative}/{}", entry.file_name().to_string_lossy()), entry.path()));
             }
         } else if metadata.is_file() && metadata.len() <= client_file_limit(&relative) && files.len() < MAX_CLIENT_FILES {
-            // ponytail: hashed again on every request; remember hashes by size and mtime if big packs make joining slow.
-            if let Ok(hash) = sha512(&path) {
+            if let Ok(hash) = client_sha512(&path, &metadata) {
                 files.insert(relative, (metadata.len(), hash));
             }
         }
@@ -321,6 +341,9 @@ pub struct ModBody {
     url: String,
     name: String,
     sha512: String,
+    // For the players' games only, not for the server.
+    #[serde(default)]
+    players: bool,
 }
 
 pub async fn install_mod(State(state): State<AppState>, Path(slug): Path<String>, Json(body): Json<ModBody>) -> Result<StatusCode, StatusCode> {
@@ -328,15 +351,16 @@ pub async fn install_mod(State(state): State<AppState>, Path(slug): Path<String>
         return Err(StatusCode::UNPROCESSABLE_ENTITY);
     }
 
-    let folder = resolve(&state, &slug, "mods")?;
+    let into = if body.players { PLAYER_MODS } else { "mods" };
+    let folder = resolve(&state, &slug, into)?;
     if !folder.is_dir() {
         std::fs::create_dir(&folder).map_err(io_status)?;
         adopt(&state, &slug, &folder);
     }
-    let target = resolve(&state, &slug, &format!("mods/{}", body.name))?;
+    let target = resolve(&state, &slug, &format!("{into}/{}", body.name))?;
     // curl writes through a link, and a mod could have left one here pointing outside the folder.
     let _ = tokio::fs::remove_file(folder.join(format!(".{}.downloading", body.name))).await;
-    let partial = resolve(&state, &slug, &format!("mods/.{}.downloading", body.name))?;
+    let partial = resolve(&state, &slug, &format!("{into}/.{}.downloading", body.name))?;
 
     // No -L: the address was checked, a redirect could lead anywhere. -g: braces in it are not a pattern.
     // The panel waits 60 seconds, so this gives up first and never finishes behind its back.
@@ -562,6 +586,12 @@ mod tests {
         assert_eq!(listed[0]["size"], 3);
         assert_eq!(listed[0]["sha512"].as_str().unwrap().len(), 128);
 
+        // A fingerprint is kept while the file is the same, and read again when it changed.
+        let first = listed[0]["sha512"].clone();
+        assert_eq!(client_file_list(vec![chosen("config/create")])[0]["sha512"], first);
+        std::fs::write(base.join("config/create/a.toml"), "longer").unwrap();
+        assert_ne!(client_file_list(vec![chosen("config/create")])[0]["sha512"], first);
+
         std::fs::remove_dir_all(&base).unwrap();
     }
 
@@ -569,6 +599,7 @@ mod tests {
     fn a_pack_for_players_may_be_bigger_than_another_file() {
         assert!(client_file_limit("shaderpacks/a.zip") > MAX_CLIENT_FILE_BYTES);
         assert!(client_file_limit("resourcepacks/a.zip") > MAX_CLIENT_FILE_BYTES);
+        assert!(client_file_limit("client-mods/a.jar") > MAX_CLIENT_FILE_BYTES);
         assert_eq!(client_file_limit("config/shaderpacks/a.zip"), MAX_CLIENT_FILE_BYTES);
     }
 

@@ -176,6 +176,11 @@ version; one click downloads a mod into the server's `mods` folder, together wit
 requires. The same page lists what is in that folder, also the jars you uploaded yourself, marks
 the ones with a newer build and removes them. A change loads on the next restart.
 
+Tick **Mods for players only** above the search to find mods that run in the game and not on a
+server, such as emotes or a minimap. They are downloaded into the server's `client-mods` folder,
+which the server does not load; every player who joins with Portal gets them. Remove one on the
+Files page.
+
 On CurseForge and FTB packs required mods are named but not added by themselves: such a pack
 often ships them under a file Modrinth does not know, and a mod that is there twice keeps the
 server from starting. The node needs to reach `cdn.modrinth.com`, the panel `api.modrinth.com`.
@@ -230,13 +235,15 @@ needs on top of that: on a modpack server only the jars added to the pack and th
 that were taken out, elsewhere every jar. A jar Modrinth does not know is downloaded through the
 panel, one file at a time; this needs no files permission on the server, only seeing it. The
 same answer lists everything in the server's `shaderpacks` and `resourcepacks` folders, up to
-1 GB a file: upload a pack there on the Files page and every player's game gets it.
+1 GB a file: upload a pack there on the Files page and every player's game gets it. The jars in
+`client-mods` are listed among the mods: they are for the players' games only, and the server
+does not load that folder.
 
 For a CurseForge server `/servers/{server}/client-pack` says where the pack's zip is. The files
 of the pack are named in the `manifest.json` inside it; the launcher posts their numbers to
 `/servers/{server}/client-pack/files` and gets back where each is downloaded, so the CurseForge
 key never leaves the panel. Each file comes with its SHA-1, by which a launcher knows that a file
-the player fetched by hand is the right one.
+the player fetched by hand is the right one, and a zip with its `kind`: `resourcepack` or `shader`.
 
 A launcher that installs packs without a server can ask the same of any CurseForge pack:
 `/curseforge/packs` searches, `/curseforge/packs/{pack}/versions` lists a pack's versions,

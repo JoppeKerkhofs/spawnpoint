@@ -84,7 +84,11 @@ test('a pack server lists only what was changed on top of the pack, without mods
         'node.test:8080/servers/modded/download*' => nodeFiles([
             '.modrinth-modpack-manifest.json' => ['files' => ['mods/pack.jar', 'mods/taken-out.jar', 'config/x.toml'], 'versionId' => 'NEW'],
         ]),
-        'node.test:8080/servers/modded/client-files' => Http::response([]),
+        'node.test:8080/servers/modded/client-files' => Http::response([
+            ['path' => 'client-mods/emotes.jar', 'size' => 7, 'sha512' => 'h-emotes'],
+            ['path' => 'client-mods/notes.txt', 'size' => 1, 'sha512' => 'h-notes'],
+            ['path' => 'shaderpacks/glow.zip', 'size' => 2, 'sha512' => 'h-glow'],
+        ]),
         'node.test:8080/servers/modded/mods' => Http::response([
             ['name' => 'pack.jar', 'size' => 1, 'sha512' => 'h-pack'],
             ['name' => 'sodium.jar', 'size' => 9, 'sha512' => 'h-sodium'],
@@ -103,12 +107,14 @@ test('a pack server lists only what was changed on top of the pack, without mods
         'mods' => [
             ['file' => 'sodium.jar', 'sha512' => 'h-sodium', 'size' => 9, 'url' => 'https://cdn.modrinth.com/data/SODIUM/sodium.jar'],
             ['file' => 'own-mod.jar', 'sha512' => 'h-own', 'size' => 4, 'url' => null],
+            ['file' => 'emotes.jar', 'sha512' => 'h-emotes', 'size' => 7, 'url' => null],
         ],
         'removed' => ['taken-out.jar'],
-        'files' => [],
+        // A jar for players only is a mod to the launcher; what else lies in that folder is left out.
+        'files' => [['path' => 'shaderpacks/glow.zip', 'size' => 2, 'sha512' => 'h-glow']],
     ]);
     // The pack's own jar is not looked up: the launcher has it from the pack.
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/version_files') && $request['hashes'] === ['h-sodium', 'h-server', 'h-own']);
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/version_files') && $request['hashes'] === ['h-sodium', 'h-server', 'h-own', 'h-emotes']);
 });
 
 test('a pack that is not installed yet has no list, and a server without mods no such page', function () {
@@ -118,6 +124,14 @@ test('a pack that is not installed yet has no list, and a server without mods no
 
     $this->getJson('/api/v1/servers/modded/client-mods', bearer($this->join))->assertStatus(409);
     $this->getJson('/api/v1/servers/paper/client-mods', bearer($this->join))->assertNotFound();
+});
+
+test('a jar that is not in the mods folder is looked for among the ones for players only', function () {
+    clientServer(['server_type' => 'FABRIC', 'mc_version' => '1.21.10']);
+    Http::fake(fn (Request $request) => str_contains($request->url(), 'path=mods%2F') ? Http::response(status: 404) : Http::response('for-players', 200, ['Content-Length' => '11']));
+
+    expect($this->get('/api/v1/servers/modded/client-mods/emotes.jar', bearer($this->join))->assertOk()->streamedContent())->toBe('for-players');
+    Http::assertSent(fn (Request $request) => str_contains($request->url(), 'path=client-mods%2Femotes.jar'));
 });
 
 test('one jar is passed on from the mods folder and nothing else', function () {
@@ -160,8 +174,12 @@ test('a curseforge server says where its pack and the files in it are downloaded
         'api.curseforge.com/v1/mods/files' => Http::response(['data' => [
             ['id' => 5101366, 'modId' => 238222, 'fileName' => 'jei.jar', 'downloadUrl' => 'https://edge.forgecdn.net/files/5101/366/jei.jar'],
             ['id' => 222222, 'modId' => 111111, 'fileName' => 'x.jar', 'downloadUrl' => null, 'hashes' => [['value' => 'md5-x', 'algo' => 2], ['value' => 'sha1-x', 'algo' => 1]]],
+            ['id' => 333333, 'modId' => 444444, 'fileName' => 'Glow.ZIP', 'downloadUrl' => 'https://edge.forgecdn.net/files/3333/33/Glow.ZIP'],
         ]]),
-        'api.curseforge.com/v1/mods' => Http::response(['data' => [['id' => 111111, 'links' => ['websiteUrl' => 'https://www.curseforge.com/minecraft/mc-mods/x']]]]),
+        'api.curseforge.com/v1/mods' => Http::response(['data' => [
+            ['id' => 111111, 'classId' => 6, 'links' => ['websiteUrl' => 'https://www.curseforge.com/minecraft/mc-mods/x']],
+            ['id' => 444444, 'classId' => 6552, 'links' => ['websiteUrl' => 'https://www.curseforge.com/minecraft/shaders/glow']],
+        ]]),
         '*' => Http::response(status: 404),
     ]);
 
@@ -169,13 +187,14 @@ test('a curseforge server says where its pack and the files in it are downloaded
         'project' => 925200, 'file' => 7001, 'archive' => 'https://edge.forgecdn.net/files/7/1/atm10.zip',
         'page' => 'https://www.curseforge.com/minecraft/modpacks/all-the-mods-10',
     ]);
-    $files = $this->postJson('/api/v1/servers/modded/client-pack/files', ['files' => [5101366, 222222]], bearer($this->join))->assertOk()->assertExactJson(['files' => [
-        ['project' => 238222, 'file' => 5101366, 'name' => 'jei.jar', 'url' => 'https://edge.forgecdn.net/files/5101/366/jei.jar', 'page' => null, 'sha1' => null],
-        ['project' => 111111, 'file' => 222222, 'name' => 'x.jar', 'url' => null, 'page' => 'https://www.curseforge.com/minecraft/mc-mods/x/files/222222', 'sha1' => 'sha1-x'],
+    $files = $this->postJson('/api/v1/servers/modded/client-pack/files', ['files' => [5101366, 222222, 333333]], bearer($this->join))->assertOk()->assertExactJson(['files' => [
+        ['project' => 238222, 'file' => 5101366, 'name' => 'jei.jar', 'url' => 'https://edge.forgecdn.net/files/5101/366/jei.jar', 'page' => null, 'sha1' => null, 'kind' => null],
+        ['project' => 111111, 'file' => 222222, 'name' => 'x.jar', 'url' => null, 'page' => 'https://www.curseforge.com/minecraft/mc-mods/x/files/222222', 'sha1' => 'sha1-x', 'kind' => 'mod'],
+        ['project' => 444444, 'file' => 333333, 'name' => 'Glow.ZIP', 'url' => 'https://edge.forgecdn.net/files/3333/33/Glow.ZIP', 'page' => null, 'sha1' => null, 'kind' => 'shader'],
     ]]);
 
     expect($pack->getContent().$files->getContent())->not->toContain('secret-key');
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/v1/mods') && $request['modIds'] === [111111] && $request->header('x-api-key') === ['secret-key']);
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/v1/mods') && $request['modIds'] === [111111, 444444] && $request->header('x-api-key') === ['secret-key']);
     $this->postJson('/api/v1/servers/modded/client-pack/files', ['files' => ['5; drop']], bearer($this->join))->assertStatus(422);
     $this->getJson('/api/v1/servers/fabric/client-pack', bearer($this->join))->assertNotFound();
 
@@ -254,7 +273,7 @@ test('the files chosen for players are listed with the mods and passed on, and n
     ]);
 
     $this->getJson('/api/v1/servers/modded/client-mods', bearer($this->join))->assertOk()->assertJsonPath('files', $listed);
-    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/client-files') && $request['paths'] === ['config/create', 'kubejs/client_scripts/a.js', 'shaderpacks', 'resourcepacks']);
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/client-files') && $request['paths'] === ['config/create', 'kubejs/client_scripts/a.js', 'shaderpacks', 'resourcepacks', 'client-mods']);
 
     $response = $this->get('/api/v1/servers/modded/client-files/config/create/common.toml', bearer($this->join))->assertOk();
     expect($response->streamedContent())->toBe('abc');

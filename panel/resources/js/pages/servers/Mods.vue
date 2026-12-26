@@ -101,8 +101,15 @@ const visit = (key: string) => ({
         toast.error(Object.values(errors)[0]),
 });
 
+// Mods that run in the game only: they go to the players, and the server does not load them.
+const players = ref(false);
+
 const install = (project: string) =>
-    router.post(store.url(slug.value), { project }, visit(project));
+    router.post(
+        store.url(slug.value),
+        { project, players: players.value },
+        visit(project),
+    );
 
 const updateMod = (mod: Installed) =>
     router.put(
@@ -144,7 +151,13 @@ const load = async (offset = 0) => {
 
     try {
         const response = await fetch(
-            search.url(slug.value, { query: { q: query.value, offset } }),
+            search.url(slug.value, {
+                query: {
+                    q: query.value,
+                    offset,
+                    players: players.value ? 1 : 0,
+                },
+            }),
             { headers: { Accept: 'application/json' } },
         );
         const body = await response.json();
@@ -177,6 +190,7 @@ watch(query, () => {
     clearTimeout(debounce);
     debounce = setTimeout(load, 300);
 });
+watch(players, () => void load());
 
 // The first search waits for the target; a later copy of the same target must not empty the list.
 watch(
@@ -414,6 +428,21 @@ useLiveReload(
                             type="search"
                             :placeholder="t('Search Modrinth')"
                         />
+                        <label class="flex items-start gap-2 text-sm">
+                            <input
+                                v-model="players"
+                                type="checkbox"
+                                class="mt-0.5 size-4 accent-primary"
+                            />
+                            <span>
+                                {{ t('Mods for players only') }}
+                                <span class="block text-muted-foreground">{{
+                                    t(
+                                        'Mods that only run in the game, such as emotes or a minimap. The server does not load them; every player who joins with Portal gets them. They are kept in the client-mods folder, and removed on the Files page.',
+                                    )
+                                }}</span>
+                            </span>
+                        </label>
                     </div>
 
                     <p role="status" class="my-2 text-sm text-muted-foreground">

@@ -106,15 +106,16 @@ class Mods
      * and the pack's jars that were taken out. Mods that do not run in the game are left out.
      *
      * @param  list<string>|null  $pack  The pack's own files, or null for a server without a pack.
+     * @param  list<array{name: string, size: int, sha512: string}>  $players  The jars for players only.
      * @return array{mods: list<array{file: string, sha512: string, size: int, url: string|null}>, removed: list<string>}
      *
      * @throws ConnectionException
      * @throws RequestException
      * @throws ModrinthUnavailable
      */
-    public static function client(Server $server, ?array $pack): array
+    public static function client(Server $server, ?array $pack, array $players = []): array
     {
-        $jars = (new NodeClient($server->node))->mods($server);
+        $jars = [...(new NodeClient($server->node))->mods($server), ...$players];
         $packed = array_map(basename(...), array_filter($pack ?? [], fn (string $file): bool => (bool) preg_match('#^mods/[^/]+\.jar$#', $file)));
         $added = array_values(array_filter($jars, fn (array $jar): bool => ! in_array($jar['name'], $packed, true)));
         $known = $added === [] ? [] : self::modrinth('post', '/version_files', ['hashes' => array_column($added, 'sha512'), 'algorithm' => 'sha512']);
@@ -136,18 +137,19 @@ class Mods
     }
 
     /**
-     * Search Modrinth for mods that have a build for the target and run on a server.
+     * Search Modrinth for mods that have a build for the target and run on a server, or for
+     * players only: the ones that run in the game and not on a server.
      *
      * @param  array{loader: string, version: string}  $target
      * @return array{mods: list<array{project: string, name: string, description: string, icon: string|null, downloads: int}>, more: bool}
      *
      * @throws ModrinthUnavailable
      */
-    public static function search(array $target, string $query, int $offset): array
+    public static function search(array $target, string $query, int $offset, bool $players = false): array
     {
         $found = self::modrinth('get', '/search', [
             'query' => $query,
-            'facets' => json_encode([['project_type:mod'], ["categories:{$target['loader']}"], ["versions:{$target['version']}"], ['server_side:required', 'server_side:optional']]),
+            'facets' => json_encode([['project_type:mod'], ["categories:{$target['loader']}"], ["versions:{$target['version']}"], ...($players ? [['client_side:required', 'client_side:optional'], ['server_side:unsupported']] : [['server_side:required', 'server_side:optional']])]),
             'index' => $query === '' ? 'downloads' : 'relevance',
             'offset' => $offset,
             'limit' => 20,
@@ -231,7 +233,7 @@ class Mods
      * @throws ModrinthUnavailable
      * @throws ValidationException When the mod has no build for the target.
      */
-    public static function install(Server $server, array $target, string $project): array
+    public static function install(Server $server, array $target, string $project, bool $players = false): array
     {
         $client = new NodeClient($server->node);
         // ponytail: one request, one mod at a time; make it a queued job if installs outgrow this.
@@ -257,7 +259,7 @@ class Mods
                 }
                 $file = $version === null ? null : (Arr::first($version['files'], fn (array $file): bool => $file['primary']) ?? $version['files'][0]);
                 if ($file !== null) {
-                    $client->installMod($server, $file['url'], $file['filename'], $file['hashes']['sha512']);
+                    $client->installMod($server, $file['url'], $file['filename'], $file['hashes']['sha512'], $players);
                 }
             } catch (ConnectionException|RequestException|ModrinthUnavailable $exception) {
                 // The mod itself is in place by now; a dependency that failed is reported, not fatal.
@@ -273,7 +275,7 @@ class Mods
 
             $installed[] = $id = $version['project_id'];
 
-            if (isset($have[$id]) && $have[$id] !== $file['filename']) {
+            if (! $players && isset($have[$id]) && $have[$id] !== $file['filename']) {
                 $client->deleteFile($server, "mods/{$have[$id]}");
             }
 

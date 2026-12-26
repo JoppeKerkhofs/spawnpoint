@@ -72,7 +72,10 @@ class Server extends Model
     public const array CLIENT_ROOTS = ['config', 'defaultconfigs', 'kubejs', 'scripts'];
 
     // Folders a launcher takes whole, without anyone choosing them.
-    public const array PLAYER_FOLDERS = ['shaderpacks', 'resourcepacks'];
+    public const array PLAYER_FOLDERS = ['shaderpacks', 'resourcepacks', self::PLAYER_MODS];
+
+    // Jars for the players' games only: the server does not load this folder.
+    public const string PLAYER_MODS = 'client-mods';
 
     public const array DIFFICULTIES = ['peaceful', 'easy', 'normal', 'hard'];
 

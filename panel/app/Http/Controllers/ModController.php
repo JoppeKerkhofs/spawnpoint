@@ -67,7 +67,7 @@ class ModController extends Controller implements HasMiddleware
      */
     public function search(Request $request, Server $server): JsonResponse
     {
-        $input = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'offset' => ['nullable', 'integer', 'min:0', 'max:10000']]);
+        $input = $request->validate(['q' => ['nullable', 'string', 'max:100'], 'offset' => ['nullable', 'integer', 'min:0', 'max:10000'], 'players' => ['nullable', 'boolean']]);
         $target = Mods::target($server);
 
         if ($target === null) {
@@ -75,7 +75,7 @@ class ModController extends Controller implements HasMiddleware
         }
 
         try {
-            return response()->json(Mods::search($target, (string) ($input['q'] ?? ''), (int) ($input['offset'] ?? 0)));
+            return response()->json(Mods::search($target, (string) ($input['q'] ?? ''), (int) ($input['offset'] ?? 0), $request->boolean('players')));
         } catch (ModrinthUnavailable) {
             return response()->json(['message' => __('The mod list could not be loaded.')], 502);
         }
@@ -86,9 +86,9 @@ class ModController extends Controller implements HasMiddleware
      */
     public function store(Request $request, Server $server): RedirectResponse
     {
-        $project = $request->validate(['project' => ['required', 'string', self::PROJECT]])['project'];
+        $project = $request->validate(['project' => ['required', 'string', self::PROJECT], 'players' => ['nullable', 'boolean']])['project'];
 
-        return $this->install($server, 'mod.install', fn (): string => $project);
+        return $this->install($server, 'mod.install', fn (): string => $project, $request->boolean('players'));
     }
 
     /**
@@ -115,7 +115,7 @@ class ModController extends Controller implements HasMiddleware
     /**
      * @param  Closure(array{loader: string, version: string}): ?string  $project  Which Modrinth project, or null when the file is not one.
      */
-    private function install(Server $server, string $event, Closure $project): RedirectResponse
+    private function install(Server $server, string $event, Closure $project, bool $players = false): RedirectResponse
     {
         $target = Mods::target($server);
 
@@ -125,10 +125,10 @@ class ModController extends Controller implements HasMiddleware
             return back();
         }
 
-        $result = $this->attempt(function () use ($server, $target, $project): array|false {
+        $result = $this->attempt(function () use ($server, $target, $project, $players): array|false {
             $id = $project($target);
 
-            return $id === null ? false : Mods::install($server, $target, $id);
+            return $id === null ? false : Mods::install($server, $target, $id, $players);
         });
 
         if ($result === false) {
@@ -137,6 +137,7 @@ class ModController extends Controller implements HasMiddleware
             ActivityLog::record($event, $server, ['mods' => $result['installed']]);
             $names = ['names' => implode(', ', $result['installed'])];
             Inertia::flash('toast', ['type' => 'success', 'message' => match (true) {
+                $players => __('Installed :names for players. Their game gets it the next time they join.', $names),
                 $event === 'mod.update' => __('Updated :names. It loads on the next restart.', $names),
                 count($result['installed']) === 1 => __('Installed :names. It loads on the next restart.', $names),
                 default => __('Installed :names. They load on the next restart.', $names),

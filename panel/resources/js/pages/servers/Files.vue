@@ -35,6 +35,8 @@ const props = defineProps<{
     entries: Entry[];
     clientFiles: string[];
     clientRoots: string[];
+    playerFolders: string[];
+    playerMods: string;
     file: { path: string; content: string } | null;
     error: string | null;
     upload: { url: string };
@@ -343,6 +345,22 @@ const size = (entry: Entry) => {
             class="rounded-md border border-destructive bg-card px-4 py-3 text-sm text-destructive"
         >
             {{ error }}
+        </p>
+
+        <p
+            v-if="playerFolders.includes(path.split('/')[0])"
+            role="note"
+            class="rounded-md border bg-card px-4 py-3 text-sm"
+        >
+            {{
+                path.split('/')[0] === playerMods
+                    ? t(
+                          'The mods in this folder are for players only. The server does not load them, and every player who joins with Portal gets them.',
+                      )
+                    : t(
+                          'Every player who joins with Portal gets what is in this folder.',
+                      )
+            }}
         </p>
 
         <div class="flex flex-wrap items-start gap-5">
