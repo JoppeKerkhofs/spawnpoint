@@ -23,6 +23,12 @@ class FileRequest extends FormRequest
             'edit' => ['nullable', 'string', 'max:1000', self::PATH],
             'from' => ['nullable', 'string', 'max:1000', self::PATH],
             'to' => ['nullable', 'string', 'max:1000', self::PATH],
+            // ponytail: one request to the node per item, hence the limit; a node endpoint for many if folders outgrow it.
+            'paths' => ['nullable', 'array', 'max:1000'],
+            'paths.*' => ['required', 'string', 'max:1000', self::PATH],
+            'renames' => ['nullable', 'array', 'max:1000'],
+            'renames.*.from' => ['required', 'string', 'max:1000', self::PATH],
+            'renames.*.to' => ['required', 'string', 'max:1000', self::PATH],
             // The editor is for text files up to the size the Rust service will read back.
             'on' => ['nullable', 'boolean'],
             'content' => ['nullable', 'string', 'max:1048576'],

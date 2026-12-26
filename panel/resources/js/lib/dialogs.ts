@@ -6,9 +6,9 @@ type Request = {
     text: string;
     action: string;
     destructive: boolean;
-    // Present when the dialog asks for a name instead of a yes or no.
-    input: { label: string; value: string } | null;
-    resolve: (answer: string | null) => void;
+    // Not empty when the dialog asks for text instead of a yes or no.
+    inputs: { label: string; value: string; required: boolean }[];
+    resolve: (answer: string[] | null) => void;
 };
 
 // One dialog at a time, shown by AppDialog in the layout.
@@ -42,7 +42,7 @@ export const ask = (
             text: shown.slice(end).trim(),
             action: t(action),
             destructive: DESTRUCTIVE.includes(action),
-            input: null,
+            inputs: [],
             resolve: (answer) => resolve(answer !== null),
         };
     });
@@ -65,7 +65,29 @@ export const askName = (
             text: '',
             action: t(action),
             destructive: false,
-            input: { label: t(label), value },
-            resolve,
+            inputs: [{ label: t(label), value, required: true }],
+            resolve: (answer) => resolve(answer?.[0] ?? null),
+        };
+    });
+
+/**
+ * Ask which text to replace in several names; resolves to what to find and what to put there,
+ * or null when the dialog is dismissed. The title is an English text, as for askName.
+ */
+export const askReplace = (
+    title: string,
+    values: Record<string, string | number> = {},
+): Promise<[string, string] | null> =>
+    new Promise((resolve) => {
+        dialog.current = {
+            title: t(title, values),
+            text: '',
+            action: t('Rename'),
+            destructive: false,
+            inputs: [
+                { label: t('Find in the names'), value: '', required: true },
+                { label: t('Replace with'), value: '', required: false },
+            ],
+            resolve: (answer) => resolve(answer as [string, string] | null),
         };
     });

@@ -96,14 +96,19 @@ class FileController extends Controller
     }
 
     /**
-     * Rename or move a file or folder.
+     * Rename or move a file or folder, or several at once.
      */
     public function rename(FileRequest $request, Server $server): RedirectResponse
     {
         $this->attempt(
             function () use ($server, $request): void {
-                (new NodeClient($server->node))->renameFile($server, $request->path('from'), $request->path('to'));
-                ActivityLog::record('file.rename', $server, ['from' => $request->path('from'), 'to' => $request->path('to')]);
+                $renames = $request->validated('renames') ?? [$request->validated()];
+
+                foreach ($renames as $rename) {
+                    [$from, $to] = [trim((string) $rename['from'], '/'), trim((string) $rename['to'], '/')];
+                    (new NodeClient($server->node))->renameFile($server, $from, $to);
+                    ActivityLog::record('file.rename', $server, ['from' => $from, 'to' => $to]);
+                }
             },
             messages: self::messages(),
         );
@@ -112,13 +117,16 @@ class FileController extends Controller
     }
 
     /**
-     * Delete a file, or a folder with everything in it.
+     * Delete a file, or a folder with everything in it, or several at once.
      */
     public function destroy(FileRequest $request, Server $server): RedirectResponse
     {
         $this->attempt(function () use ($server, $request): void {
-            (new NodeClient($server->node))->deleteFile($server, $request->path());
-            ActivityLog::record('file.delete', $server, ['path' => $request->path()]);
+            foreach ($request->validated('paths') ?? [$request->validated('path')] as $path) {
+                $path = trim((string) $path, '/');
+                (new NodeClient($server->node))->deleteFile($server, $path);
+                ActivityLog::record('file.delete', $server, ['path' => $path]);
+            }
         }, messages: self::messages());
 
         return back();
