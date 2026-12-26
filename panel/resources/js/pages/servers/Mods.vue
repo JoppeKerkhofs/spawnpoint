@@ -5,6 +5,7 @@ import { computed, ref, shallowRef, watch } from 'vue';
 import { toast } from 'vue-sonner';
 import ModSkeleton from '@/components/ModSkeleton.vue';
 import ModsChangedNotice from '@/components/ModsChangedNotice.vue';
+import PageLink from '@/components/PageLink.vue';
 import SectionCard from '@/components/SectionCard.vue';
 import ServerHeader from '@/components/ServerHeader.vue';
 import { Button } from '@/components/ui/button';
@@ -190,6 +191,9 @@ watch(
 
 const compact = new Intl.NumberFormat(undefined, { notation: 'compact' });
 
+// Modrinth sends this address on to the project's own page, whatever its kind.
+const pageOf = (project: string) => `https://modrinth.com/project/${project}`;
+
 // Only for mods: this list is costly, every jar is fingerprinted to make it.
 useLiveReload(
     (change) => change.server === props.server.slug && change.what === 'mod',
@@ -336,6 +340,12 @@ useLiveReload(
                                 >
                             </span>
                         </span>
+                        <PageLink
+                            v-if="mod.project"
+                            :href="pageOf(mod.project)"
+                            :name="mod.name ?? mod.file"
+                            site="Modrinth"
+                        />
                         <Button
                             v-if="mod.update"
                             type="button"
@@ -458,6 +468,11 @@ useLiveReload(
                                     >{{ mod.description }}</span
                                 >
                             </span>
+                            <PageLink
+                                :href="pageOf(mod.project)"
+                                :name="mod.name"
+                                site="Modrinth"
+                            />
                             <Button
                                 type="button"
                                 variant="outline"

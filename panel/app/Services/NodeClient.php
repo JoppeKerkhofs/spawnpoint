@@ -134,6 +134,7 @@ class NodeClient
             'jvm_opts' => $server->settings['jvm_opts'] ?? '',
             'cpu_limit' => $server->settings['cpu_limit'] ?? null,
             'auto_restart' => (bool) ($server->settings['auto_restart'] ?? false),
+            'offline_mode' => (bool) ($server->settings['offline_mode'] ?? false),
             'seed' => $server->settings['seed'] ?? null,
             // Only when the server is created: a world from the import folder to begin with.
             'import_host' => $importHost,

@@ -154,7 +154,7 @@ test('ops, whitelist, jvm flags and cpu limit are parsed, stored and sent to the
         'name' => 'Survival', 'server_type' => 'PAPER', 'mc_version' => 'LATEST', 'java_version' => '25', 'memory_mb' => '4096',
         'motd' => 'Hi', 'difficulty' => 'normal', 'mode' => 'survival', 'max_players' => '20',
         'ops' => "JoppeK, Lien_B\nJoppeK", 'whitelist' => '1', 'whitelist_names' => 'MaartenVH', 'jvm_opts' => '-XX:+UseZGC', 'cpu_limit' => '2.5',
-        'auto_restart' => '1', 'client_jvm_opts' => '-XX:+UseG1GC',
+        'auto_restart' => '1', 'offline_mode' => '1', 'client_jvm_opts' => '-XX:+UseG1GC',
     ])->assertSessionHasNoErrors();
 
     expect($this->server->refresh()->settings['client_jvm_opts'])->toBe('-XX:+UseG1GC');
@@ -163,7 +163,8 @@ test('ops, whitelist, jvm flags and cpu limit are parsed, stored and sent to the
         && $request['whitelist_on'] === true
         && $request['jvm_opts'] === '-XX:+UseZGC'
         && $request['cpu_limit'] === 2.5
-        && $request['auto_restart'] === true);
+        && $request['auto_restart'] === true
+        && $request['offline_mode'] === true);
 });
 
 test('player names and cpu limits are validated', function (array $overrides, string $field) {

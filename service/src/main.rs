@@ -184,6 +184,9 @@ struct ServerConfig {
     // Lets Docker start the server again after a crash, at most MAX_RESTARTS times.
     #[serde(default)]
     auto_restart: bool,
+    // Lets players in without an account check.
+    #[serde(default)]
+    offline_mode: bool,
     // Used when the world is first generated.
     #[serde(default)]
     seed: Option<String>,
@@ -306,6 +309,8 @@ impl ServerConfig {
         env.push("EXISTING_WHITELIST_FILE=SYNCHRONIZE".into());
         env.push(format!("ENABLE_WHITELIST={}", self.whitelist_on));
         env.push(format!("ENFORCE_WHITELIST={}", self.whitelist_on));
+        // Always set, so switching it off again reaches server.properties.
+        env.push(format!("ONLINE_MODE={}", !self.offline_mode));
         if !self.jvm_opts.is_empty() {
             env.push(format!("JVM_OPTS={}", self.jvm_opts));
         }
@@ -1445,13 +1450,15 @@ mod tests {
             value["whitelist_on"] = json!(true);
             value["jvm_opts"] = json!("-XX:+UseZGC");
             value["cpu_limit"] = json!(2.5);
+            value["offline_mode"] = json!(true);
         })
         .unwrap();
         assert_eq!(players.validate(), Ok(()));
-        for expected in ["OPS=JoppeK", "WHITELIST=JoppeK,Lien_B", "ENABLE_WHITELIST=true", "JVM_OPTS=-XX:+UseZGC"] {
+        for expected in ["OPS=JoppeK", "WHITELIST=JoppeK,Lien_B", "ENABLE_WHITELIST=true", "JVM_OPTS=-XX:+UseZGC", "ONLINE_MODE=false"] {
             assert!(players.env().contains(&expected.to_owned()), "{expected}");
         }
         assert!(valid.env().contains(&"ENABLE_WHITELIST=false".to_owned()));
+        assert!(valid.env().contains(&"ONLINE_MODE=true".to_owned()));
         assert!(!valid.env().iter().any(|entry| entry.starts_with("SEED=")));
         assert_eq!(valid.image(), "itzg/minecraft-server:java21");
         assert_eq!(config(|value| value["server_type"] = json!("PUMPKIN")).unwrap().image(), "itzg/minecraft-server:latest");
