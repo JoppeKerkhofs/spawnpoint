@@ -82,7 +82,7 @@ class SyncLanguage extends Command
     }
 
     /**
-     * Every text the interface passes to t(), ask() or askName(), the backend to __() or
+     * Every text the interface passes to t(), ask(), askName() or askReplace(), the backend to __() or
      * trans_choice(), and every text of the API documentation.
      *
      * @return list<string>
@@ -101,7 +101,7 @@ class SyncLanguage extends Command
 
         foreach ($files as $file) {
             // A text in single, double or backtick quotes, without ${...} in it.
-            preg_match_all('/(?<![\w.$>])(?:t|ask|askName|__|trans_choice)\(\s*([\'"`])((?:\\\\.|(?!\1)[^\\\\$]|\$(?!\{))+)\1/', $file->getContents(), $matches);
+            preg_match_all('/(?<![\w.$>])(?:t|ask|askName|askReplace|__|trans_choice)\(\s*([\'"`])((?:\\\\.|(?!\1)[^\\\\$]|\$(?!\{))+)\1/', $file->getContents(), $matches);
 
             foreach ($matches[2] as $text) {
                 $texts[] = stripslashes($text);

@@ -13,16 +13,12 @@ import { Label } from '@/components/ui/label';
 import { dialog } from '@/lib/dialogs';
 import { t } from '@/lib/i18n';
 
-const answer = (value: string | null) => {
+const answer = (value: string[] | null) => {
     dialog.current?.resolve(value);
     dialog.current = null;
 };
 
-const submit = () => {
-    const request = dialog.current!;
-
-    answer(request.input ? request.input.value : '');
-};
+const submit = () => answer(dialog.current!.inputs.map((input) => input.value));
 </script>
 
 <template>
@@ -42,14 +38,18 @@ const submit = () => {
                     </DialogDescription>
                 </DialogHeader>
 
-                <div v-if="dialog.current.input" class="grid gap-2">
-                    <Label for="dialog-input">{{
-                        dialog.current.input.label
+                <div
+                    v-for="(input, index) in dialog.current.inputs"
+                    :key="index"
+                    class="grid gap-2"
+                >
+                    <Label :for="`dialog-input-${index}`">{{
+                        input.label
                     }}</Label>
                     <Input
-                        id="dialog-input"
-                        v-model="dialog.current.input.value"
-                        required
+                        :id="`dialog-input-${index}`"
+                        v-model="input.value"
+                        :required="input.required"
                         spellcheck="false"
                         autocomplete="off"
                         maxlength="255"

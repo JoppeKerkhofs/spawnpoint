@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import InputError from '@/components/InputError.vue';
+import PageLink from '@/components/PageLink.vue';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { t } from '@/lib/i18n';
@@ -24,6 +25,14 @@ const platforms = [
     { value: 'AUTO_CURSEFORGE', label: 'CurseForge' },
     { value: 'FTBA', label: 'FTB' },
 ] as const;
+
+// FTB has no page address that can be built from what the search returns.
+const pageOf = (project: string) =>
+    ({
+        MODRINTH: `https://modrinth.com/modpack/${project}`,
+        AUTO_CURSEFORGE: `https://www.curseforge.com/minecraft/modpacks/${project}`,
+        FTBA: null,
+    })[platform.value];
 
 const platformLabel = computed(
     () => platforms.find((option) => option.value === platform.value)!.label,
@@ -359,6 +368,12 @@ const compact = new Intl.NumberFormat(undefined, { notation: 'compact' });
                             })
                         }}</span
                     >
+                    <PageLink
+                        v-if="pageOf(pack.project)"
+                        :href="pageOf(pack.project)!"
+                        :name="pack.name"
+                        :site="platformLabel"
+                    />
                 </label>
                 <div v-if="more" ref="end" class="h-px shrink-0"></div>
             </div>

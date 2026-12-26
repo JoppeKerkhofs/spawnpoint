@@ -380,6 +380,35 @@ const selectClass =
             </div>
 
             <div class="grid gap-2">
+                <label class="flex items-center gap-2">
+                    <input
+                        type="checkbox"
+                        name="offline_mode"
+                        value="1"
+                        :checked="server?.settings.offline_mode"
+                        class="size-4 accent-primary"
+                        aria-describedby="offline_mode_hint"
+                    />
+                    {{
+                        t(
+                            'Offline mode: players join without a Minecraft account',
+                        )
+                    }}
+                </label>
+                <span
+                    id="offline_mode_hint"
+                    class="text-[0.8125rem] text-muted-foreground"
+                >
+                    {{
+                        t(
+                            'Nobody is checked, so anyone can join under any name, also that of an operator. Players who joined before start over, because the server knows them by another identity.',
+                        )
+                    }}
+                </span>
+                <InputError :message="errors.offline_mode" />
+            </div>
+
+            <div class="grid gap-2">
                 <Label for="jvm_opts">{{ t('Extra JVM flags') }}</Label>
                 <Input
                     id="jvm_opts"

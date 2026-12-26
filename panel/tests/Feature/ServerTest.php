@@ -66,6 +66,7 @@ test('an admin creates a server and its node is told to create and start it', fu
             'jvm_opts' => '',
             'cpu_limit' => null,
             'auto_restart' => false,
+            'offline_mode' => false,
             'seed' => null,
             'import_host' => null,
             'is_default' => false,

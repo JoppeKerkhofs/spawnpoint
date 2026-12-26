@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ask, askName } from '@/lib/dialogs';
+import { ask, askName, askReplace } from '@/lib/dialogs';
 import { Head, Link, router } from '@inertiajs/vue3';
 import { Folder, FileText, Upload } from '@lucide/vue';
 import { computed, ref, watch } from 'vue';
@@ -177,6 +177,81 @@ const deleteEntry = async (entry: Entry) => {
     }
 };
 
+// Names in this folder. Whatever is gone after a reload, or belongs to another folder, drops out.
+const selected = ref<string[]>([]);
+watch(
+    () => props.path,
+    () => (selected.value = []),
+);
+watch(
+    () => props.entries,
+    (entries) =>
+        (selected.value = selected.value.filter((name) =>
+            entries.some((entry) => entry.name === name),
+        )),
+);
+
+// The panel asks the node once per item, and takes no more than this in one request.
+const withinLimit = () => {
+    if (selected.value.length > 1000) {
+        toast.error(t('Select at most 1000 items at a time.'));
+    }
+
+    return selected.value.length <= 1000;
+};
+
+const renameSelected = async () => {
+    if (selected.value.length === 1) {
+        return renameEntry(
+            props.entries.find((entry) => entry.name === selected.value[0])!,
+        );
+    }
+
+    const answer =
+        withinLimit() &&
+        (await askReplace('Rename :count items', {
+            count: selected.value.length,
+        }));
+
+    if (!answer) {
+        return;
+    }
+
+    const [find, replace] = answer;
+    const renames = selected.value
+        .filter((name) => name.includes(find))
+        .map((name) => [name, name.replaceAll(find, replace).trim()])
+        .filter(([name, renamed]) => renamed && renamed !== name)
+        .map(([name, renamed]) => ({ from: join(name), to: join(renamed) }));
+
+    if (renames.length) {
+        router.post(rename.url(slug.value), { renames }, reloadFolder);
+    } else {
+        toast.error(t('None of the selected names contain that text.'));
+    }
+};
+
+const deleteSelected = async () => {
+    if (selected.value.length === 1) {
+        return deleteEntry(
+            props.entries.find((entry) => entry.name === selected.value[0])!,
+        );
+    }
+
+    if (
+        withinLimit() &&
+        (await ask(
+            'Delete :count items? Folders are deleted with everything in them. This cannot be undone.',
+            { count: selected.value.length },
+        ))
+    ) {
+        router.delete(destroy.url(slug.value), {
+            ...reloadFolder,
+            data: { paths: selected.value.map(join) },
+        });
+    }
+};
+
 const picker = ref<HTMLInputElement>();
 const uploading = ref('');
 const dragging = ref(false);
@@ -336,10 +411,65 @@ const size = (entry: Entry) => {
                     </Button>
                 </div>
 
+                <div
+                    v-if="selected.length"
+                    class="flex flex-wrap items-center gap-2 border-b border-divider px-4 py-2"
+                >
+                    <span role="status" class="min-w-0 flex-1 text-sm">
+                        {{
+                            selected.length === 1
+                                ? t(':count item selected', {
+                                      count: selected.length,
+                                  })
+                                : t(':count items selected', {
+                                      count: selected.length,
+                                  })
+                        }}
+                    </span>
+                    <Button
+                        type="button"
+                        variant="outline"
+                        class="border-primary"
+                        @click="renameSelected"
+                    >
+                        {{ t('Rename') }}
+                    </Button>
+                    <Button
+                        type="button"
+                        variant="destructive"
+                        @click="deleteSelected"
+                    >
+                        {{ t('Delete') }}
+                    </Button>
+                </div>
+
                 <div class="overflow-x-auto">
                     <table class="w-full text-left">
                         <thead class="text-[0.8125rem] text-muted-foreground">
                             <tr>
+                                <th scope="col" class="w-0 py-2 pl-4">
+                                    <input
+                                        v-if="selected.length"
+                                        type="checkbox"
+                                        class="block size-4 accent-primary"
+                                        :checked="
+                                            selected.length === entries.length
+                                        "
+                                        :indeterminate="
+                                            selected.length < entries.length
+                                        "
+                                        :aria-label="t('Select all')"
+                                        @change="
+                                            selected = (
+                                                $event.target as HTMLInputElement
+                                            ).checked
+                                                ? entries.map(
+                                                      (entry) => entry.name,
+                                                  )
+                                                : []
+                                        "
+                                    />
+                                </th>
                                 <th scope="col" class="px-4 py-2 font-normal">
                                     {{ t('Name') }}
                                 </th>
@@ -367,8 +497,27 @@ const size = (entry: Entry) => {
                             <tr
                                 v-for="entry in entries"
                                 :key="entry.name"
-                                class="border-t border-divider"
+                                class="group border-t border-divider"
                             >
+                                <td class="w-0 py-2 pl-4">
+                                    <!-- Until something is selected a box only shows on the row being pointed at. -->
+                                    <input
+                                        v-model="selected"
+                                        type="checkbox"
+                                        :value="entry.name"
+                                        class="block size-4 accent-primary"
+                                        :class="
+                                            selected.length
+                                                ? ''
+                                                : 'opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+                                        "
+                                        :aria-label="
+                                            t('Select :name', {
+                                                name: entry.name,
+                                            })
+                                        "
+                                    />
+                                </td>
                                 <td class="px-4 py-2">
                                     <Link
                                         :href="
@@ -468,6 +617,18 @@ const size = (entry: Entry) => {
                                                 >
                                             </DropdownMenuItem>
                                             <DropdownMenuItem
+                                                v-if="
+                                                    !selected.includes(
+                                                        entry.name,
+                                                    )
+                                                "
+                                                @select="
+                                                    selected.push(entry.name)
+                                                "
+                                            >
+                                                {{ t('Select') }}
+                                            </DropdownMenuItem>
+                                            <DropdownMenuItem
                                                 @select="renameEntry(entry)"
                                             >
                                                 {{ t('Rename') }}
@@ -484,7 +645,7 @@ const size = (entry: Entry) => {
                             </tr>
                             <tr v-if="!entries.length">
                                 <td
-                                    :colspan="forPlayers ? 5 : 4"
+                                    :colspan="forPlayers ? 6 : 5"
                                     class="border-t border-divider px-4 py-3 text-sm text-muted-foreground"
                                 >
                                     {{ t('This folder is empty.') }}

@@ -1,8 +1,10 @@
 <?php
 
+use App\Models\ActivityLog;
 use App\Models\Server;
 use App\Models\User;
 use App\Services\NodeClient;
+use Illuminate\Http\Client\Factory as HttpFactory;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -75,6 +77,27 @@ test('folders, renames and deletes are passed to the node', function () {
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/files/mkdir') && $request['path'] === 'mods/disabled');
     Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/files/rename') && $request['to'] === 'mods/disabled/a.jar');
     Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/files?path=mods%2Fold.jar'));
+});
+
+test('several files are renamed and deleted in one request', function () {
+    Http::fake(['node.test:8080/*' => Http::response(status: 204)]);
+
+    $this->post(route('servers.files.rename', $this->server), ['renames' => [
+        ['from' => 'world', 'to' => 'old'],
+        ['from' => 'world_nether', 'to' => 'old_nether'],
+    ]])->assertSessionHasNoErrors();
+    $this->delete(route('servers.files.destroy', $this->server), ['paths' => ['mods/a.jar', 'mods/b.jar']])
+        ->assertSessionHasNoErrors();
+
+    Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/files/rename') && $request['to'] === 'old_nether');
+    Http::assertSent(fn (Request $request) => $request->method() === 'DELETE' && str_ends_with($request->url(), '/files?path=mods%2Fb.jar'));
+    expect(ActivityLog::query()->pluck('event')->all())->toBe(['file.rename', 'file.rename', 'file.delete', 'file.delete']);
+
+    Http::swap(new HttpFactory);
+    Http::fake();
+    $this->delete(route('servers.files.destroy', $this->server), ['paths' => ['mods/a.jar', '../other']])->assertSessionHasErrors('paths.1');
+    $this->post(route('servers.files.rename', $this->server), ['renames' => [['from' => 'a', 'to' => '../a']]])->assertSessionHasErrors('renames.0.to');
+    Http::assertNothingSent();
 });
 
 test('paths that step out of the folder never reach the node', function (string $path) {
