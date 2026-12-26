@@ -228,7 +228,9 @@ server's answer names its Minecraft version, its modpack with the version that i
 its mod loader with its version. `/servers/{server}/client-mods` lists what the player's game
 needs on top of that: on a modpack server only the jars added to the pack and the pack's jars
 that were taken out, elsewhere every jar. A jar Modrinth does not know is downloaded through the
-panel, one file at a time; this needs no files permission on the server, only seeing it.
+panel, one file at a time; this needs no files permission on the server, only seeing it. The
+same answer lists everything in the server's `shaderpacks` and `resourcepacks` folders, up to
+1 GB a file: upload a pack there on the Files page and every player's game gets it.
 
 For a CurseForge server `/servers/{server}/client-pack` says where the pack's zip is. The files
 of the pack are named in the `manifest.json` inside it; the launcher posts their numbers to

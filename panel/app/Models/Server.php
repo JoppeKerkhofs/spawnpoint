@@ -71,6 +71,9 @@ class Server extends Model
     // Where a file for players may lie, below the folder itself: a launcher takes nothing else.
     public const array CLIENT_ROOTS = ['config', 'defaultconfigs', 'kubejs', 'scripts'];
 
+    // Folders a launcher takes whole, without anyone choosing them.
+    public const array PLAYER_FOLDERS = ['shaderpacks', 'resourcepacks'];
+
     public const array DIFFICULTIES = ['peaceful', 'easy', 'normal', 'hard'];
 
     public const array MODES = ['survival', 'creative', 'adventure', 'spectator'];
@@ -187,11 +190,11 @@ class Server extends Model
      * Both proxies on the panel's host follow where a server is and what it is called.
      */
     /**
-     * Whether players get this file: it was chosen, or lies in a folder that was.
+     * Whether players get this file: it was chosen, or lies in a folder that was or that they always get.
      */
     public function sendsToPlayers(string $path): bool
     {
-        return array_any($this->client_files ?? [], fn (string $chosen): bool => $path === $chosen || str_starts_with($path, "{$chosen}/"));
+        return array_any([...($this->client_files ?? []), ...self::PLAYER_FOLDERS], fn (string $chosen): bool => $path === $chosen || str_starts_with($path, "{$chosen}/"));
     }
 
     protected static function booted(): void

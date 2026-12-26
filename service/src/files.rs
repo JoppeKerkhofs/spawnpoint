@@ -31,6 +31,8 @@ const MAX_UPLOAD_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const IMPORT_NAME: &str = "world-import.zip";
 // What players get is configuration: a larger file, or more of them, is left out.
 const MAX_CLIENT_FILE_BYTES: u64 = 2 * 1024 * 1024;
+// A shader or resource pack is one big zip.
+const MAX_CLIENT_PACK_BYTES: u64 = 1024 * 1024 * 1024;
 const MAX_CLIENT_FILES: usize = 2000;
 
 type Params = Query<HashMap<String, String>>;
@@ -274,6 +276,13 @@ pub struct PathsBody {
     paths: Vec<String>,
 }
 
+fn client_file_limit(relative: &str) -> u64 {
+    match relative.split('/').next() {
+        Some("shaderpacks" | "resourcepacks") => MAX_CLIENT_PACK_BYTES,
+        _ => MAX_CLIENT_FILE_BYTES,
+    }
+}
+
 // Every file at or under the given paths, each with its fingerprint. Links are not followed.
 fn client_file_list(mut todo: Vec<(String, PathBuf)>) -> Vec<Value> {
     let mut files = std::collections::BTreeMap::new();
@@ -284,7 +293,8 @@ fn client_file_list(mut todo: Vec<(String, PathBuf)>) -> Vec<Value> {
             for entry in std::fs::read_dir(&path).into_iter().flatten().flatten() {
                 todo.push((format!("{relative}/{}", entry.file_name().to_string_lossy()), entry.path()));
             }
-        } else if metadata.is_file() && metadata.len() <= MAX_CLIENT_FILE_BYTES && files.len() < MAX_CLIENT_FILES {
+        } else if metadata.is_file() && metadata.len() <= client_file_limit(&relative) && files.len() < MAX_CLIENT_FILES {
+            // ponytail: hashed again on every request; remember hashes by size and mtime if big packs make joining slow.
             if let Ok(hash) = sha512(&path) {
                 files.insert(relative, (metadata.len(), hash));
             }
@@ -553,6 +563,13 @@ mod tests {
         assert_eq!(listed[0]["sha512"].as_str().unwrap().len(), 128);
 
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn a_pack_for_players_may_be_bigger_than_another_file() {
+        assert!(client_file_limit("shaderpacks/a.zip") > MAX_CLIENT_FILE_BYTES);
+        assert!(client_file_limit("resourcepacks/a.zip") > MAX_CLIENT_FILE_BYTES);
+        assert_eq!(client_file_limit("config/shaderpacks/a.zip"), MAX_CLIENT_FILE_BYTES);
     }
 
     #[test]
