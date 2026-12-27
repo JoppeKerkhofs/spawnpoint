@@ -141,8 +141,7 @@ const details = (entry: Entry) =>
             {{ t('Showing only') }}
             <span class="font-mono font-semibold text-primary">{{
                 server
-            }}</span
-            >.
+            }}</span>.
             <Link :href="index()" class="underline">{{
                 t('Show everything')
             }}</Link>

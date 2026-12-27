@@ -13,6 +13,7 @@ use App\Services\MinecraftVersions;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class MeController extends Controller
 {
@@ -32,7 +33,9 @@ class MeController extends Controller
             'role' => $user->role,
             'locale' => $user->locale,
             // A session, and a token made for everything, both answer yes to "*".
-            'abilities' => $user->tokenCan('*') ? ['*'] : Abilities::resolve(array_values($token->abilities ?: [])),
+            'abilities' => $token instanceof PersonalAccessToken && ! $user->tokenCan('*')
+                ? Abilities::resolve(array_values($token->abilities ?: []))
+                : ['*'],
             'can' => [
                 'manage_servers' => $user->can('manage-servers'),
                 'manage_users' => $user->can('manage-users'),

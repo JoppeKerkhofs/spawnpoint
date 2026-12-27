@@ -329,3 +329,12 @@ composer dev
 Then, in this folder: `docker compose -f compose.dev.yaml up -d --build`.
 
 Tests: `php artisan test` in `panel/`, `cargo test` in `service/`.
+
+## License
+
+Spawnpoint is released under the [MIT license](LICENSE). To report a vulnerability, see
+[SECURITY.md](SECURITY.md).
+
+The blocky theme uses the font `panel/public/fonts/Minecraft.ttf` by Craftron Gaming, who made it
+and published it [free of copyright](https://www.dafont.com/font-comment.php?file=minecraft).
+Spawnpoint is not affiliated with Mojang or Microsoft.

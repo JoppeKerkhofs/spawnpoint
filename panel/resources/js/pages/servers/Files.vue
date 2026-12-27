@@ -754,8 +754,7 @@ const size = (entry: Entry) => {
                         }}
                         <code class="font-mono">{{
                             managedLines.join(', ')
-                        }}</code
-                        >.
+                        }}</code>.
                     </template>
                     {{ t('Changes apply on the next restart.') }}
                 </div>
