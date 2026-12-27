@@ -29,6 +29,8 @@ Route::get('node-upstream/{node}', [NodeController::class, 'upstream'])->whereNu
 // Public: anyone can read what the panel keeps about them, signed in or not.
 Route::get('privacy', PrivacyController::class)->name('privacy');
 Route::get('support', SupportController::class)->name('support');
+// Also public: the policy of the iPhone and iPad app, linked from the App Store and the app.
+Route::inertia('app-privacy', 'AppPrivacy')->name('app-privacy');
 
 // The launcher's releases: public, and with no session, cookie or CSRF token.
 Route::withoutMiddleware('web')->middleware('throttle:portal')->prefix('portal')->group(function () {

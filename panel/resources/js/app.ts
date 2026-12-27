@@ -11,9 +11,13 @@ void createInertiaApp({
     title: (title) => (title ? `${title} - ${appName}` : appName),
     layout: (name) => {
         switch (true) {
-            case ['Error', 'PortalVersions', 'Privacy', 'Support'].includes(
-                name,
-            ):
+            case [
+                'AppPrivacy',
+                'Error',
+                'PortalVersions',
+                'Privacy',
+                'Support',
+            ].includes(name):
                 return null;
             case name.startsWith('auth/'):
                 return AuthLayout;

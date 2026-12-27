@@ -239,6 +239,11 @@ test('the privacy policy is public and names who runs the installation', functio
     $this->get(route('privacy'))->assertInertia(fn (Assert $page) => $page->where('operator', 'Jane Doe, jane@example.com'));
 });
 
+test('the privacy policy of the app is public', function () {
+    // The App Store and the app link to this exact address.
+    $this->get('/app-privacy')->assertOk()->assertInertia(fn (Assert $page) => $page->component('AppPrivacy'));
+});
+
 test('the support page is public and names who to contact', function () {
     config(['mail.default' => 'log']);
     $this->get(route('support'))->assertOk()->assertInertia(fn (Assert $page) => $page
